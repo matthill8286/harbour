@@ -126,6 +126,9 @@ export function JobDetailPage() {
   const [cost, setCost] = useState({ category: 'TRANSPORT', description: '', amount: '' });
   const [charge, setCharge] = useState({ category: 'TRANSPORT', description: '', amount: '' });
   const [note, setNote] = useState({ body: '', visibility: 'INTERNAL' });
+  const [draftIntent, setDraftIntent] = useState('');
+  const [draftTone, setDraftTone] = useState('professional');
+  const [draftSource, setDraftSource] = useState<'log' | 'openai' | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['job', id] });
 
@@ -201,7 +204,26 @@ export function JobDetailPage() {
       api(`/import-jobs/${id}/notes`, { method: 'POST', body: JSON.stringify(note) }),
     onSuccess: () => {
       setNote({ body: '', visibility: 'INTERNAL' });
+      setDraftSource(null);
       void invalidate();
+    },
+  });
+  const draftNoteMutation = useMutation({
+    mutationFn: () =>
+      api<{ draft: string; source: 'log' | 'openai' }>(`/import-jobs/${id}/draft-customer-note`, {
+        method: 'POST',
+        body: JSON.stringify({
+          intent: draftIntent.trim() || note.body.trim(),
+          tone: draftTone,
+        }),
+      }),
+    onSuccess: (result) => {
+      setNote((prev) => ({
+        ...prev,
+        body: result.draft,
+        visibility: 'CUSTOMER',
+      }));
+      setDraftSource(result.source);
     },
   });
 
