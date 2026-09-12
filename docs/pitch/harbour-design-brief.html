@@ -101,20 +101,6 @@
         line-height: 1.4;
       }
       .caption strong { color: var(--ink); }
-      .phone {
-        width: 260px;
-        border: 2px solid var(--ink);
-        border-radius: 28px;
-        padding: 10px 10px 16px;
-        background: var(--paper);
-      }
-      .notch {
-        width: 72px;
-        height: 8px;
-        border-radius: 8px;
-        background: var(--ink);
-        margin: 4px auto 10px;
-      }
       .desktop {
         width: 100%;
         min-width: 420px;
@@ -182,8 +168,6 @@
         text-transform: uppercase;
         white-space: nowrap;
       }
-      .phone .row { align-items: flex-start; }
-      .phone .row .pill { margin-top: 2px; flex: none; }
       .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; font-size: 8px; color: var(--muted); }
       .steps .done { color: var(--harbour); font-weight: 700; }
       .bar { height: 3px; background: var(--line); margin: 4px auto 0; width: 70%; }
@@ -256,7 +240,7 @@
 
         <h2>In this sprint</h2>
         <ul>
-          <li>Owner job page (phone and desktop): vehicle, journey, “where it is”, quiet-tracker state, updates. No money. No hardware IDs.</li>
+          <li>Owner job page (desktop): vehicle, journey, “where it is”, quiet-tracker state, updates. No money. No hardware IDs.</li>
           <li>Staff job file (desktop): overview + tracking tabs. Tasks, status, map. Other tabs (files, money, notes) inherit the same hierarchy — you do not have to redesign each one.</li>
           <li>A thin component sheet: type, colour, buttons, badges, lists, map chrome — enough to copy into Tailwind.</li>
         </ul>
@@ -282,32 +266,6 @@
 
         <h3>1. Owner — home</h3>
         <div class="frames">
-          <div class="frame-block">
-            <p class="device">Phone</p>
-            <div class="phone">
-              <div class="notch"></div>
-              <div class="box tiny">Demo Imports Ltd</div>
-              <div class="box solid">
-                <strong class="display" style="font-size:16px">Your vehicles</strong>
-                <p class="tiny">Follow the import opened for you.</p>
-              </div>
-              <div class="box solid">
-                <div class="row">
-                  <div>
-                    <strong>BMW M5 Competition</strong>
-                    <p class="tiny">AB12 CDE · expected 4 Oct</p>
-                  </div>
-                  <span class="pill">Shipping</span>
-                </div>
-                <div class="steps" style="margin-top:8px">
-                  <div class="done">UK<div class="bar"></div></div>
-                  <div class="done">Papers<div class="bar"></div></div>
-                  <div class="done">Greece<div class="bar"></div></div>
-                  <div>Cyprus<div class="bar"></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
           <div class="frame-block wide">
             <p class="device">Desktop</p>
             <div class="desktop">
@@ -491,8 +449,8 @@
 
         <h2>What “done” looks like</h2>
         <ul>
-          <li>Figma (or equivalent) for the owner job page — live and quiet states — phone and desktop.</li>
-          <li>Figma for staff job overview + tracking — desktop, plus a phone check.</li>
+          <li>Figma (or equivalent) for the owner job page — live and quiet states — desktop.</li>
+          <li>Figma for staff job overview + tracking — desktop.</li>
           <li>Component sheet: type, colour, buttons, badges, list rows, map chrome.</li>
           <li>Named layers. Spacing I can type into Tailwind. Two rounds of notes, then we stop.</li>
         </ul>
