@@ -21,7 +21,7 @@
   --impakt-color-accent-default: #B24424;
   --impakt-color-accent-hover: #9d3c20;
   --impakt-color-accent-on: #ffffff;
-  --impakt-color-accent-on-ink: #c16950;
+  --impakt-color-accent-on-ink: #c5735b;
   --impakt-color-text-default: #0b1f33;
   --impakt-color-text-muted: #64707c;
   --impakt-color-text-placeholder: #666e74;
@@ -362,6 +362,7 @@
   --impakt-tile-caption-line-height: 1.5;
   --impakt-card-edge: 10%;
   --impakt-stage-tag-radius: 0px;
+  --impakt-journey-margin-note: block;
   --impakt-filter-chip-height: 36px;
   --impakt-filter-chip-weight: 500;
   --impakt-filter-chip-edge: 10%;
@@ -395,6 +396,27 @@
   --impakt-accordion-answer-ink: 100%;
   --impakt-accordion-answer-line-height: 1.5;
   --impakt-accordion-answer-width: none;
+  --impakt-motion-reveal-mode: none;
+  --impakt-motion-reveal-arrive: cubic-bezier(0, 0, 0.2, 1);
+  --impakt-motion-reveal-shape: cubic-bezier(0.65, 0, 0.35, 1);
+  --impakt-motion-reveal-stagger: 60ms;
+  --impakt-motion-reveal-select-duration: 220ms;
+  --impakt-motion-reveal-line-duration: 360ms;
+  --impakt-motion-reveal-type-duration: 220ms;
+  --impakt-motion-reveal-drop-duration: 360ms;
+  --impakt-motion-reveal-drop-distance: 48px;
+  --impakt-motion-reveal-count-duration: 700ms;
+  --impakt-motion-reveal-mark-duration: 140ms;
+  --impakt-motion-reveal-arrow-distance: 0px;
+  --impakt-motion-reveal-arrow-duration: 160ms;
+  --impakt-motion-reveal-arrow-easing: ease-out;
+  --impakt-motion-reveal-link-distance: 2px;
+  --impakt-motion-reveal-link-duration: 120ms;
+  --impakt-motion-reveal-link-easing: ease-in-out;
+  --impakt-motion-reveal-wipe-from: 1;
+  --impakt-motion-reveal-wipe-duration: 140ms;
+  --impakt-motion-reveal-wipe-easing: ease-out;
+  --impakt-motion-reveal-lead: 0ms;
 }
 
 .impakt-page {
