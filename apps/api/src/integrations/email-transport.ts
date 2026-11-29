@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RateLimiter } from '../rate-limit/rate-limiter';
 
@@ -60,13 +60,41 @@ export class EmailSendError extends Error {
   }
 }
 
+/**
+ * True when every address in WEB_ORIGIN has a host with a `staging` label,
+ * such as harbour.staging.weareimpakt.com. Production's address has none.
+ */
+export function stagingOrigin(webOrigin: string | undefined): boolean {
+  const origins = (webOrigin ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (!origins.length) return false;
+  return origins.every((origin) => {
+    try {
+      return new URL(origin).hostname.split('.').includes('staging');
+    } catch {
+      return false;
+    }
+  });
+}
+
 @Injectable()
-export class EmailTransport {
+export class EmailTransport implements OnModuleInit {
   private readonly logger = new Logger(EmailTransport.name);
   private readonly sent = new RateLimiter();
   retryDelaysMs = QUICK_RETRY_DELAYS_MS;
 
   constructor(private readonly config: ConfigService) {}
+
+  /** A staging setting on any other address stops the api from starting. */
+  onModuleInit() {
+    if (this.stagingLocalMailAsked() && !this.stagingLocalMail()) {
+      throw new Error(
+        'STAGING_LOCAL_MAIL is for the staging copy only. It needs EMAIL_PROVIDER=log and a WEB_ORIGIN on a staging address.',
+      );
+    }
+  }
 
   provider(): EmailProvider {
     const configured = this.config
@@ -91,19 +119,47 @@ export class EmailTransport {
   }
 
   /**
-   * Development without a mail provider. Nothing is sent, so the api may hand a
-   * link to whoever is testing. Never true in production.
+   * Development without a mail provider, or the staging copy. Nothing is sent,
+   * so the api may hand a link to whoever is testing. Never true in production.
    */
   localDelivery() {
-    return this.provider() === 'log' && !this.production();
+    return (
+      this.provider() === 'log' &&
+      (!this.production() || this.stagingLocalMail())
+    );
   }
 
-  /** Throws unless the email was handed on. In production, logging it is not. */
+  /**
+   * Throws unless the email was handed on. In production, logging it is not,
+   * except on the staging copy.
+   */
   async deliver(email: OutboundEmail) {
-    if (this.provider() === 'log' && this.production()) {
+    if (
+      this.provider() === 'log' &&
+      this.production() &&
+      !this.stagingLocalMail()
+    ) {
       throw new Error('No email provider is configured');
     }
     return this.send(email);
+  }
+
+  private stagingLocalMailAsked() {
+    return this.config.get<string>('STAGING_LOCAL_MAIL')?.trim() === 'true';
+  }
+
+  /**
+   * The staging copy runs the production image and settings, with mail kept
+   * inside: STAGING_LOCAL_MAIL=true, EMAIL_PROVIDER=log and a WEB_ORIGIN on a
+   * staging address. All three are needed, so production cannot turn it on.
+   */
+  private stagingLocalMail() {
+    return (
+      this.stagingLocalMailAsked() &&
+      this.config.get<string>('EMAIL_PROVIDER', 'log').trim().toLowerCase() ===
+        'log' &&
+      stagingOrigin(this.config.get<string>('WEB_ORIGIN'))
+    );
   }
 
   private production() {

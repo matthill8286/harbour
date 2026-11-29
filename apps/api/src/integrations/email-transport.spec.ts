@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { EmailTransport } from './email-transport';
+import { EmailTransport, stagingOrigin } from './email-transport';
 
 describe('EmailTransport', () => {
   const make = (env: Record<string, string | undefined>) => {
@@ -89,6 +89,77 @@ describe('EmailTransport', () => {
     expect(production.localDelivery()).toBe(false);
     expect(make({}).localDelivery()).toBe(true);
     await expect(make({}).deliver(email)).resolves.toEqual({ provider: 'log' });
+  });
+
+  describe('the staging copy', () => {
+    const email = { to: 'a@example.com', subject: 's', text: 't', html: '' };
+    const staging = {
+      NODE_ENV: 'production',
+      EMAIL_PROVIDER: 'log',
+      STAGING_LOCAL_MAIL: 'true',
+      WEB_ORIGIN: 'https://harbour.staging.weareimpakt.com',
+    };
+
+    it('keeps mail inside and hands back links in production settings', async () => {
+      const transport = make(staging);
+      expect(() => transport.onModuleInit()).not.toThrow();
+      expect(transport.localDelivery()).toBe(true);
+      await expect(transport.deliver(email)).resolves.toEqual({
+        provider: 'log',
+      });
+    });
+
+    it('refuses to start on the production address', async () => {
+      const transport = make({
+        ...staging,
+        WEB_ORIGIN: 'https://harbour.weareimpakt.com',
+      });
+      expect(() => transport.onModuleInit()).toThrow('staging copy only');
+      expect(transport.localDelivery()).toBe(false);
+      await expect(transport.deliver(email)).rejects.toThrow(
+        'No email provider',
+      );
+    });
+
+    it('refuses to start with a real mail provider', () => {
+      const transport = make({
+        ...staging,
+        EMAIL_PROVIDER: 'brevo',
+        BREVO_API_KEY: 'test-key',
+      });
+      expect(() => transport.onModuleInit()).toThrow('staging copy only');
+      expect(transport.localDelivery()).toBe(false);
+    });
+
+    it('needs the setting itself', async () => {
+      const transport = make({ ...staging, STAGING_LOCAL_MAIL: undefined });
+      expect(() => transport.onModuleInit()).not.toThrow();
+      expect(transport.localDelivery()).toBe(false);
+      await expect(transport.deliver(email)).rejects.toThrow(
+        'No email provider',
+      );
+    });
+
+    it('reads a staging address only from a host label', () => {
+      expect(stagingOrigin('https://harbour.staging.weareimpakt.com')).toBe(
+        true,
+      );
+      expect(stagingOrigin('https://harbour.weareimpakt.com')).toBe(false);
+      expect(stagingOrigin('https://staging-harbour.weareimpakt.com')).toBe(
+        false,
+      );
+      expect(stagingOrigin('https://harbour.weareimpakt.com/staging')).toBe(
+        false,
+      );
+      expect(
+        stagingOrigin(
+          'https://harbour.staging.weareimpakt.com,https://harbour.weareimpakt.com',
+        ),
+      ).toBe(false);
+      expect(stagingOrigin('')).toBe(false);
+      expect(stagingOrigin(undefined)).toBe(false);
+      expect(stagingOrigin('not an address')).toBe(false);
+    });
   });
 
   it('logs instead of calling Resend when provider is log', async () => {
