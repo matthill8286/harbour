@@ -330,6 +330,8 @@
   --impakt-field-label-font: Urbanist, "Avenir Next", "Helvetica Neue", Arial, sans-serif;
   --impakt-field-label-weight: 600;
   --impakt-field-label-space: 4px;
+  --impakt-field-resize: vertical;
+  --impakt-field-sizing: fixed;
   --impakt-select-appearance: auto;
   --impakt-select-caret: none;
   --impakt-select-padding-end: 12px;
@@ -359,10 +361,12 @@
   --impakt-tile-lg-label-transform: none;
   --impakt-tile-caption-line-height: 1.5;
   --impakt-card-edge: 10%;
+  --impakt-stage-tag-radius: 0px;
   --impakt-filter-chip-height: 36px;
   --impakt-filter-chip-weight: 500;
   --impakt-filter-chip-edge: 10%;
   --impakt-chip-outlined-tracking: 0.04em;
+  --impakt-chip-outlined-edge: 0%;
   --impakt-dialog-edge-width: 0px;
   --impakt-shadow-dialog: 0 20px 25px -5px color-mix(in srgb, #0B1F33 10%, transparent), 0 8px 10px -6px color-mix(in srgb, #0B1F33 10%, transparent), 0 0 0 1px color-mix(in srgb, #0B1F33 10%, transparent);
   --impakt-dialog-backdrop: color-mix(in srgb, #0B1F33 30%, transparent);
