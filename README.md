@@ -236,7 +236,9 @@ Status changes, customer-visible notes/files, and portal invites go through `Not
 - Production: `EMAIL_PROVIDER=brevo` with `BREVO_API_KEY`, or `resend` with `RESEND_API_KEY`, and a verified `EMAIL_FROM` address. Without a provider, production sends nothing and says so, so sign-up and invites do not work.
 - Harbour sends at most `EMAIL_DAILY_LIMIT` emails a day (default 200).
 
-Staff and portal invites go to the invitee's email only. The person inviting sees whether the email went. A copyable link appears only in local development with `EMAIL_PROVIDER=log`.
+Staff and portal invites go to the invitee's email only. The person inviting sees whether the email went. A copyable link appears only in local development with `EMAIL_PROVIDER=log`, and on the staging copy.
+
+The staging copy at harbour.staging.weareimpakt.com runs the production image with `NODE_ENV=production`, but keeps mail inside so the end-to-end suite can read invite links. It sets `STAGING_LOCAL_MAIL=true` with `EMAIL_PROVIDER=log`. The API then logs mail instead of refusing it, and returns invite links as it does in development. The setting works only when every address in `WEB_ORIGIN` has a `staging` label. With any other address, or with a real mail provider, the API refuses to start, so production cannot turn it on.
 
 Sign-up is open unless licences are checked (see Licences), and creates nothing until the person opens the emailed link and chooses a password. Sign-in, two-factor, sign-up, password reset and invite routes are rate limited (`apps/api/src/rate-limit/policies.ts`). The counts are held in memory, so they assume one API process and start again after a restart.
 
