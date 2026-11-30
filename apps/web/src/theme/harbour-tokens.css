@@ -25,6 +25,7 @@
   --impakt-color-text-default: #0b1f33;
   --impakt-color-text-muted: #64707c;
   --impakt-color-text-placeholder: #666e74;
+  --impakt-color-text-muted-on-subtle: #606c77;
   --impakt-color-text-on-brand: #ffffff;
   --impakt-color-text-on-header: #b24424;
   --impakt-color-text-on-footer: #b24424;
@@ -363,6 +364,13 @@
   --impakt-card-edge: 10%;
   --impakt-stage-tag-radius: 0px;
   --impakt-journey-margin-note: block;
+  --impakt-section-head-l-phone-size: clamp(2.5rem, 1.2rem + 5cqi, 4rem);
+  --impakt-section-head-l-phone-line-height: 1;
+  --impakt-stat-row-label-width: none;
+  --impakt-faq-question-size: clamp(1.25rem, 3.2cqi, 1.5rem);
+  --impakt-faq-question-phone-min-height: 91px;
+  --impakt-faq-marker-align: flex-start;
+  --impakt-faq-marker-first-line: 1;
   --impakt-filter-chip-height: 36px;
   --impakt-filter-chip-weight: 500;
   --impakt-filter-chip-edge: 10%;
