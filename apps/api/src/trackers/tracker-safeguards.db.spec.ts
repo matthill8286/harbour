@@ -225,6 +225,30 @@ describeWithDatabase('tracker safeguards against PostgreSQL', () => {
       ).resolves.toMatchObject({ trackerId: unit.id });
     });
 
+    it('fits a tracker on Desk and on a trial, and not on a paid Starter plan', async () => {
+      const onPlan = async (
+        plan: 'STARTER' | 'DESK',
+        status: 'ACTIVE' | 'TRIAL',
+      ) => {
+        const w = await workspace();
+        await prisma.subscription.create({
+          data: { organisationId: w.organisationId, plan, status },
+        });
+        const unit = await ownedUnit(w);
+        const target = await job(w);
+        return trackers.assign(w.user, target.id, { trackerId: unit.id });
+      };
+      await expect(onPlan('STARTER', 'ACTIVE')).rejects.toMatchObject({
+        response: { code: 'plan_feature' },
+      });
+      await expect(onPlan('STARTER', 'TRIAL')).resolves.toMatchObject({
+        removedAt: null,
+      });
+      await expect(onPlan('DESK', 'ACTIVE')).resolves.toMatchObject({
+        removedAt: null,
+      });
+    });
+
     it('asks for a real unit to be confirmed as taken out after it comes off a job', async () => {
       const w = await workspace();
       const unit = await ownedUnit(w);

@@ -327,3 +327,10 @@
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--impakt-space-2);
 }
+
+/* The plan's price and what is used of it. */
+.workspace-plan {
+  display: grid;
+  gap: var(--impakt-space-1);
+  margin-bottom: var(--impakt-space-3);
+}

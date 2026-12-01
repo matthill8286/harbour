@@ -102,7 +102,7 @@ async function seedOrganisationPlatform(
   organisationId: string,
   input: {
     brandName: string;
-    plan: 'STARTER' | 'BUSINESS';
+    plan: 'STARTER' | 'DESK';
     status: 'TRIAL' | 'ACTIVE';
   },
 ) {
@@ -159,7 +159,7 @@ async function main() {
 
   await seedOrganisationPlatform(organisation.id, {
     brandName: 'Demo Imports',
-    plan: 'BUSINESS',
+    plan: 'DESK',
     status: 'ACTIVE',
   });
 

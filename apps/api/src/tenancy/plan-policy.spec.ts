@@ -1,5 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
+import { extraJobs, planIncludesGps } from '@vip/shared';
 import {
+  assertPlanIncludesGps,
   assertWithinPlan,
   PLAN_LIMITS,
   type PlanLimitTable,
@@ -8,22 +10,30 @@ import {
 const database = (plan = 'STARTER') => ({
   subscription: { findUnique: jest.fn().mockResolvedValue({ plan }) },
 });
+/** A table with no plan limits, for checking a licence's limit on its own. */
+const NO_LIMITS: PlanLimitTable = {
+  STARTER: { importJobsPerMonth: null, activeStaff: null },
+  DESK: { importJobsPerMonth: null, activeStaff: null },
+  NETWORK: { importJobsPerMonth: null, activeStaff: null },
+};
 const limited: PlanLimitTable = {
-  ...PLAN_LIMITS,
+  ...NO_LIMITS,
   STARTER: { importJobsPerMonth: null, activeStaff: 2 },
 };
 
 describe('plan limits', () => {
-  it('sets none today', () => {
-    for (const plan of Object.values(PLAN_LIMITS)) {
-      expect(plan).toEqual({ importJobsPerMonth: null, activeStaff: null });
-    }
+  it('caps team members on Starter and Desk, and never caps jobs', () => {
+    expect(PLAN_LIMITS).toEqual({
+      STARTER: { importJobsPerMonth: null, activeStaff: 3 },
+      DESK: { importJobsPerMonth: null, activeStaff: 10 },
+      NETWORK: { importJobsPerMonth: null, activeStaff: null },
+    });
   });
 
-  it('asks the database nothing while there is no limit', async () => {
+  it('asks the database nothing while no plan has a limit', async () => {
     const db = database();
     const used = jest.fn();
-    await assertWithinPlan(db as never, 'org', 'activeStaff', used);
+    await assertWithinPlan(db as never, 'org', 'importJobsPerMonth', used);
     expect(db.subscription.findUnique).not.toHaveBeenCalled();
     expect(used).not.toHaveBeenCalled();
   });
@@ -39,7 +49,7 @@ describe('plan limits', () => {
       );
     await expect(check(2)).resolves.toBeUndefined();
     await expect(check(3)).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(check(3, 'BUSINESS')).resolves.toBeUndefined();
+    await expect(check(3, 'DESK')).resolves.toBeUndefined();
   });
 
   describe("with a licence's own limit", () => {
@@ -51,7 +61,7 @@ describe('plan limits', () => {
           'org',
           'activeStaff',
           () => 3,
-          PLAN_LIMITS,
+          NO_LIMITS,
           3,
         ),
       ).resolves.toBeUndefined();
@@ -61,7 +71,7 @@ describe('plan limits', () => {
           'org',
           'activeStaff',
           () => 4,
-          PLAN_LIMITS,
+          NO_LIMITS,
           3,
         ),
       ).rejects.toMatchObject({ response: { code: 'plan_limit_reached' } });
@@ -97,6 +107,69 @@ describe('plan limits', () => {
       ).rejects.toMatchObject({
         response: { message: 'Your plan allows 20 new import jobs a month.' },
       });
+    });
+  });
+});
+
+describe('the agreed plans', () => {
+  it('refuse a fourth team member on Starter and allow ten on Desk', async () => {
+    const staff = (plan: string, used: number) =>
+      assertWithinPlan(
+        database(plan) as never,
+        'org',
+        'activeStaff',
+        () => used,
+      );
+    await expect(staff('STARTER', 3)).resolves.toBeUndefined();
+    await expect(staff('STARTER', 4)).rejects.toMatchObject({
+      response: {
+        code: 'plan_limit_reached',
+        message: 'Your plan allows 3 team members.',
+      },
+    });
+    await expect(staff('DESK', 10)).resolves.toBeUndefined();
+    await expect(staff('DESK', 11)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(staff('NETWORK', 500)).resolves.toBeUndefined();
+  });
+
+  it('never refuse a job: one over the allowance costs extra', async () => {
+    await expect(
+      assertWithinPlan(
+        database('STARTER') as never,
+        'org',
+        'importJobsPerMonth',
+        () => 400,
+      ),
+    ).resolves.toBeUndefined();
+    expect(extraJobs('STARTER', 30)).toBe(5);
+    expect(extraJobs('DESK', 75)).toBe(0);
+    expect(extraJobs('NETWORK', 9_999)).toBe(0);
+  });
+});
+
+describe('live GPS tracking', () => {
+  const subscription = (plan: string, status = 'ACTIVE') => ({
+    subscription: { findUnique: jest.fn().mockResolvedValue({ plan, status }) },
+  });
+
+  it('is in Desk and Network, and during any trial', async () => {
+    await expect(
+      assertPlanIncludesGps(subscription('DESK') as never, 'org'),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertPlanIncludesGps(subscription('NETWORK') as never, 'org'),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertPlanIncludesGps(subscription('STARTER', 'TRIAL') as never, 'org'),
+    ).resolves.toBeUndefined();
+    expect(planIncludesGps(null)).toBe(true);
+  });
+
+  it('is refused on a paid Starter plan', async () => {
+    await expect(
+      assertPlanIncludesGps(subscription('STARTER') as never, 'org'),
+    ).rejects.toMatchObject({
+      response: { code: 'plan_feature' },
     });
   });
 });

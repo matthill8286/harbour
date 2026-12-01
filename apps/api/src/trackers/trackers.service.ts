@@ -11,6 +11,7 @@ import {
   trackerSignal,
 } from '@vip/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertPlanIncludesGps } from '../tenancy/plan-policy';
 import { lockedTransaction, trackerLock } from '../prisma/locked-transaction';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -232,6 +233,7 @@ export class TrackersService {
         if (!job) {
           throw new NotFoundException('Import job not found');
         }
+        await assertPlanIncludesGps(tx, user.organisationId);
         const tracker = await tx.tracker.findFirst({
           where: { id: dto.trackerId, organisationId: user.organisationId },
         });

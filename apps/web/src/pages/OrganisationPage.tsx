@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Avatar, Badge, Button, Card, Checkbox, Heading, Row, Select, Switch, Text, TextInput } from '@atomic-ui/ui-react';
 import {
+  EXTRA_JOB_PRICE,
+  extraJobs,
+  HARBOUR_PLANS,
   INVITEABLE_STAFF_ROLES,
+  TRACKER_PRICE,
   ROLE_LABELS,
   type InviteableStaffRole,
   type MembershipStatus,
@@ -42,6 +46,8 @@ type OrganisationView = {
   } | null;
   features: Record<string, boolean>;
   closure: WorkspaceClosure;
+  /** This month's jobs and the team. Staff only. */
+  planUsage: { jobsThisMonth: number; staff: number } | null;
 };
 
 type Member = {
@@ -166,6 +172,7 @@ function WorkspaceSettings({ org }: { org: OrganisationView }) {
 
 function PlanAndFeatures({ org }: { org: OrganisationView }) {
   const routes = useRoutes();
+  const plan = org.subscription ? (HARBOUR_PLANS[org.subscription.plan] ?? null) : null;
   const count = routes.data?.length ?? 0;
   const fallback = routes.data?.find((route) => route.isDefault);
 
@@ -175,8 +182,36 @@ function PlanAndFeatures({ org }: { org: OrganisationView }) {
         <Heading level={2} size="md">
           Plan and features
         </Heading>
-        {org.subscription ? <Badge tone="inverse">{title(org.subscription.plan)}</Badge> : null}
+        {org.subscription ? <Badge tone="inverse">{plan ? plan.name : title(org.subscription.plan)}</Badge> : null}
       </div>
+      {plan && org.subscription ? (
+        <div className="workspace-plan">
+          <Text size="sm">{`£${plan.pricePerMonth} a month${org.subscription.status === 'TRIAL' ? ', on a free trial' : ''}. ${plan.includes}.`}</Text>
+          {org.planUsage ? (
+            <>
+              <Text size="sm" tone="muted">
+                {plan.jobsIncluded === null
+                  ? `${org.planUsage.jobsThisMonth} jobs this month, with no limit.`
+                  : `${org.planUsage.jobsThisMonth} of ${plan.jobsIncluded} jobs included this month.${
+                      extraJobs(org.subscription.plan, org.planUsage.jobsThisMonth) > 0
+                        ? ` ${extraJobs(org.subscription.plan, org.planUsage.jobsThisMonth)} extra at £${EXTRA_JOB_PRICE} each.`
+                        : ''
+                    }`}
+              </Text>
+              <Text size="sm" tone="muted">
+                {plan.staff === null ? `${org.planUsage.staff} team members, with no limit.` : `${org.planUsage.staff} of ${plan.staff} team members.`}
+              </Text>
+            </>
+          ) : null}
+          <Text size="sm" tone="muted">
+            {plan.gps
+              ? `Live GPS tracking is included. Trackers are £${TRACKER_PRICE} each a month.`
+              : org.subscription.status === 'TRIAL'
+                ? 'Live GPS tracking is included during the trial. After it, it is in the Desk and Network plans.'
+                : 'Live GPS tracking is in the Desk and Network plans.'}
+          </Text>
+        </div>
+      ) : null}
       <div className="workspace-features">
         {FEATURES.map(([key, label]) => (
           <div key={key} className="workspace-feature">

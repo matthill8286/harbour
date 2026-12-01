@@ -12,7 +12,7 @@ describe('presentOrganisation', () => {
     status: 'ACTIVE',
     settings: { brandName: 'Demo Imports', primaryContact: null },
     subscription: {
-      plan: 'BUSINESS',
+      plan: 'DESK',
       status: 'ACTIVE',
       billingCycle: 'MONTHLY',
     },

@@ -53,14 +53,6 @@ export type OrganisationStatus = (typeof ORGANISATION_STATUSES)[number];
 export const MEMBERSHIP_STATUSES = ['ACTIVE', 'INVITED', 'DISABLED'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
-export const SUBSCRIPTION_PLANS = [
-  'STARTER',
-  'BUSINESS',
-  'PROFESSIONAL',
-  'ENTERPRISE',
-] as const;
-export type SubscriptionPlan = (typeof SUBSCRIPTION_PLANS)[number];
-
 export const SUBSCRIPTION_STATUSES = [
   'TRIAL',
   'ACTIVE',
@@ -681,3 +673,4 @@ export * from './legal';
 export * from './document-reading';
 export * from './readiness';
 export * from './prediction';
+export * from './plans';
