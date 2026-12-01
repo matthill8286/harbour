@@ -155,17 +155,23 @@ describe('the briefing settings', () => {
       briefingEnabled: false,
       briefingHour: 8,
       autoSendStatuses: [],
+      lateWarningDays: 3,
     });
     expect(
       readNotificationSettings({
         briefingEnabled: 'yes',
         briefingHour: 99,
         autoSendStatuses: ['A', 'A', 7],
+        lateWarningDays: 61,
       }),
     ).toEqual({
       briefingEnabled: false,
       briefingHour: 8,
       autoSendStatuses: ['A'],
+      lateWarningDays: 3,
+    });
+    expect(readNotificationSettings({ lateWarningDays: 10 })).toMatchObject({
+      lateWarningDays: 10,
     });
   });
 
@@ -179,6 +185,7 @@ describe('the briefing settings', () => {
       briefingEnabled: true,
       briefingHour: 8,
       autoSendStatuses: [],
+      lateWarningDays: 3,
     });
     expect(
       withNotificationSettings(on, {

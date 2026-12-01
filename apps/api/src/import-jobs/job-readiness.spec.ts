@@ -170,6 +170,24 @@ describe('a not-ready job on the Board', () => {
     expect(needsAttention(notReady, null, now)).toBe(false);
   });
 
+  it('is listed when it is predicted to enter that stage within three days', () => {
+    expect(
+      needsAttention(notReady, null, now, new Date('2026-12-03T09:00:00Z')),
+    ).toBe(true);
+    expect(
+      needsAttention(notReady, null, now, new Date('2026-12-09T09:00:00Z')),
+    ).toBe(false);
+    // A far stage date does not hide a delivery that is expected this week.
+    expect(
+      needsAttention(
+        notReady,
+        new Date('2026-12-02T09:00:00Z'),
+        now,
+        new Date('2026-12-09T09:00:00Z'),
+      ),
+    ).toBe(true);
+  });
+
   it('is never listed when it is ready', () => {
     const ready = jobReadiness(route, job({ status: 'ARRIVED_CYPRUS' }));
     expect(needsAttention(ready, now, now)).toBe(false);

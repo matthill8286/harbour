@@ -19,7 +19,14 @@ export type JobDetail = {
   /** Whether the job has what its next stage requires. Staff only. */
   readiness?: StageReadiness;
   /** When the job is likely to be delivered. Dates arrive as text. Staff only. */
-  prediction?: (Omit<DeliveryPrediction, 'date' | 'earliest' | 'latest'> & { date: string; earliest: string; latest: string }) | null;
+  prediction?:
+    | (Omit<DeliveryPrediction, 'date' | 'earliest' | 'latest' | 'stages'> & {
+        date: string;
+        earliest: string;
+        latest: string;
+        stages: { id: string; name: string; entersOn: string }[];
+      })
+    | null;
   vehicle: {
     make: string | null;
     model: string | null;

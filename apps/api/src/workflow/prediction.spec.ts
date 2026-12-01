@@ -181,6 +181,98 @@ describe('a late job', () => {
   });
 });
 
+describe('the stages ahead', () => {
+  it('each get the date the job is likely to move into them', () => {
+    // At CONFIRMED for a day, with 2 typical days at every status.
+    const prediction = predictDelivery(route, {
+      status: 'CONFIRMED',
+      statusSince: ago(1),
+      expectedDeliveryDate: null,
+      measured: history,
+      now,
+    })!;
+    // 1 day left here, then READY_FOR_COLLECTION, COLLECTED and IN_TRANSIT_UK.
+    expect(
+      prediction.stages.map((stage) => [
+        stage.name,
+        Math.round(daysFromNow(stage.entersOn)),
+      ]),
+    ).toEqual([
+      ['Registration', 7],
+      ['Greece', 13],
+      ['Shipping', 17],
+      ['Cyprus', 19],
+    ]);
+    // The job's own stage is not ahead of it.
+    expect(prediction.stages.map((stage) => stage.name)).not.toContain('UK');
+  });
+
+  it('end with delivery, when only the last status is left in the last stage', () => {
+    const prediction = predictDelivery(route, {
+      status: 'SHIPPING_TO_CYPRUS',
+      statusSince: now,
+      expectedDeliveryDate: null,
+      measured: history,
+      now,
+    })!;
+    expect(prediction.stages.map((stage) => stage.name)).toEqual(['Cyprus']);
+    expect(daysFromNow(prediction.stages[0].entersOn)).toBeCloseTo(2);
+    expect(prediction.stages[0].entersOn.getTime()).toBeLessThanOrEqual(
+      prediction.date.getTime(),
+    );
+  });
+
+  it('are never after a delivery that GPS has brought in', () => {
+    const prediction = predictDelivery(route, {
+      status: 'IN_TRANSIT_TO_GREECE',
+      statusSince: now,
+      expectedDeliveryDate: null,
+      measured: history,
+      nearDestination: true,
+      now,
+    })!;
+    for (const stage of prediction.stages) {
+      expect(stage.entersOn.getTime()).toBeLessThanOrEqual(
+        prediction.date.getTime(),
+      );
+    }
+  });
+});
+
+describe("the workspace's late limit", () => {
+  const input = {
+    status: 'SHIPPING_TO_CYPRUS',
+    statusSince: now,
+    // 2 days here and 2 at ARRIVED_CYPRUS: delivery in 4 days, expected today.
+    expectedDeliveryDate: now,
+    measured: history,
+    now,
+  };
+
+  it('is three days unless set', () => {
+    expect(predictDelivery(route, input)).toMatchObject({
+      daysLate: 4,
+      late: true,
+    });
+    expect(
+      predictDelivery(route, { ...input, lateWarningDays: -1 }),
+    ).toMatchObject({ late: true });
+  });
+
+  it('widens or narrows the warning', () => {
+    expect(
+      predictDelivery(route, { ...input, lateWarningDays: 7 }),
+    ).toMatchObject({ daysLate: 4, late: false, delayedBy: null });
+    expect(
+      predictDelivery(route, {
+        ...input,
+        expectedDeliveryDate: ahead(3),
+        lateWarningDays: 0,
+      }),
+    ).toMatchObject({ daysLate: 1, late: true });
+  });
+});
+
 describe('no prediction', () => {
   it.each([
     'COMPLETED',

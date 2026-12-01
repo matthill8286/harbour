@@ -10,7 +10,11 @@ export type NotificationSettings = {
   briefingHour: number;
   /** Status codes whose drafted customer update is sent without waiting for staff. */
   autoSendStatuses: string[];
+  /** Days a job must be predicted late before staff are warned. */
+  lateWarningDays: number;
 };
+
+import { LATE_WARNING_DAYS, MAX_LATE_WARNING_DAYS } from '@vip/shared';
 
 export const DEFAULT_BRIEFING_HOUR = 8;
 
@@ -20,6 +24,7 @@ export function readNotificationSettings(value: unknown): NotificationSettings {
       ? (value as Record<string, unknown>)
       : {};
   const hour = raw.briefingHour;
+  const late = raw.lateWarningDays;
   return {
     briefingEnabled: raw.briefingEnabled === true,
     briefingHour:
@@ -38,6 +43,13 @@ export function readNotificationSettings(value: unknown): NotificationSettings {
           ),
         ]
       : [],
+    lateWarningDays:
+      typeof late === 'number' &&
+      Number.isInteger(late) &&
+      late >= 0 &&
+      late <= MAX_LATE_WARNING_DAYS
+        ? late
+        : LATE_WARNING_DAYS,
   };
 }
 

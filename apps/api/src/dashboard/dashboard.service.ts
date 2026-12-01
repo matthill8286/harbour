@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import {
   isTerminalStatus,
   TERMINAL_STATUSES,
+  type DeliveryPrediction,
   type RouteWorkflow,
 } from '@vip/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -155,7 +156,13 @@ export class DashboardService {
       this.prisma.importJob.count({ where: arriving }),
       this.gpsAlerts(organisationId, now, routeId),
     ]);
-    const notReady = await this.notReady(organisationId, routes, now, onRoute);
+    const notReady = await this.notReady(
+      organisationId,
+      routes,
+      now,
+      onRoute,
+      alerts.nearJobIds,
+    );
     const updates = (await this.drafts?.waiting(
       organisationId,
       BOARD_ROWS,
@@ -259,6 +266,7 @@ export class DashboardService {
     routes: Array<{ id: string; stages: RouteWorkflow['stages'] }>,
     now: Date,
     onRoute: { routeId?: string },
+    near: ReadonlySet<string>,
   ) {
     // A route with no requirements cannot hold a job back, so its jobs are not read.
     const checked = routes.filter((route) =>
@@ -279,14 +287,35 @@ export class DashboardService {
         id: true,
         reference: true,
         routeId: true,
+        createdAt: true,
         ...readinessSelect,
       },
       orderBy: [{ expectedDeliveryDate: 'asc' }, { id: 'asc' }],
       take: NOT_READY_SCAN,
     });
-    const waiting = jobs.flatMap((job) => {
+    const unready = jobs.flatMap((job) => {
       const readiness = jobReadiness(byId.get(job.routeId ?? ''), job);
-      if (!needsAttention(readiness, job.expectedDeliveryDate, now)) return [];
+      return readiness.ready ? [] : [{ job, readiness }];
+    });
+    // When each of them is predicted to move into the stage it is not ready for.
+    const predictions = this.predictions
+      ? await this.predictions.forJobs(
+          organisationId,
+          unready.map(({ job }) => job),
+          byId,
+          near,
+          now,
+        )
+      : new Map<string, DeliveryPrediction>();
+    const waiting = unready.flatMap(({ job, readiness }) => {
+      const entersOn =
+        predictions
+          .get(job.id)
+          ?.stages.find((stage) => stage.id === readiness.nextStage?.id)
+          ?.entersOn ?? null;
+      if (!needsAttention(readiness, job.expectedDeliveryDate, now, entersOn)) {
+        return [];
+      }
       return [
         {
           id: job.id,
@@ -294,6 +323,8 @@ export class DashboardService {
           routeId: job.routeId,
           expectedDeliveryDate: job.expectedDeliveryDate,
           nextStage: readiness.nextStage,
+          /** When the job is predicted to move into that stage, where known. */
+          nextStageOn: entersOn,
           missing: readiness.missing,
         },
       ];

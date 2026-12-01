@@ -137,7 +137,8 @@ export class OrganisationsService {
       if (
         dto.briefingEnabled !== undefined ||
         dto.briefingHour !== undefined ||
-        dto.autoSendStatuses !== undefined
+        dto.autoSendStatuses !== undefined ||
+        dto.lateWarningDays !== undefined
       ) {
         const settings = await tx.organisationSettings.findUnique({
           where: { organisationId: user.organisationId },
@@ -149,6 +150,7 @@ export class OrganisationsService {
             briefingEnabled: dto.briefingEnabled,
             briefingHour: dto.briefingHour,
             autoSendStatuses: dto.autoSendStatuses,
+            lateWarningDays: dto.lateWarningDays,
           },
         ) as Prisma.InputJsonObject;
         await tx.organisationSettings.upsert({

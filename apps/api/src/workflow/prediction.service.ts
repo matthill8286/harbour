@@ -6,6 +6,7 @@ import {
   type RouteWorkflow,
   type StatusDuration,
 } from '@vip/shared';
+import { readNotificationSettings } from '../organisations/notification-settings';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Measured times are worked out again after this long. */
@@ -108,6 +109,13 @@ export class PredictionService {
     const since = new Map(
       reached.map((row) => [row.importJobId, row._max.createdAt]),
     );
+    const settings = await this.prisma.organisationSettings.findUnique({
+      where: { organisationId },
+      select: { notificationSettings: true },
+    });
+    const { lateWarningDays } = readNotificationSettings(
+      settings?.notificationSettings,
+    );
     const measured = new Map<string, Measured>();
     for (const routeId of new Set(open.map((job) => job.routeId!))) {
       measured.set(
@@ -123,6 +131,7 @@ export class PredictionService {
         expectedDeliveryDate: job.expectedDeliveryDate,
         measured: measured.get(job.routeId!) ?? {},
         nearDestination: near.has(job.id),
+        lateWarningDays,
         now,
       });
       if (prediction) predictions.set(job.id, prediction);

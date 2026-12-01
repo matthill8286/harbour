@@ -349,6 +349,8 @@ describeWithDatabase('lists against PostgreSQL', () => {
     );
     const first = board.notReadyJobs.find((job) => job.id === `${a.key}-0`)!;
     expect(first.nextStage?.name).toBe('Registration');
+    // It carries the date the job is predicted to move into that stage.
+    expect(first.nextStageOn!.getTime()).toBeGreaterThan(Date.now());
     expect(first.missing.map((item) => item.key)).toEqual([
       'V5C',
       'PURCHASE_INVOICE',
@@ -413,6 +415,21 @@ describeWithDatabase('lists against PostgreSQL', () => {
     const after = await dashboard.get(a.user);
     expect(after.lateJobs.map((job) => job.id)).not.toContain(id);
     expect(after.lateJobCount).toBe(2);
+
+    // A workspace that allows two months of lateness is warned about none.
+    await prisma.organisationSettings.upsert({
+      where: { organisationId: a.user.organisationId },
+      update: { notificationSettings: { lateWarningDays: 60 } },
+      create: {
+        organisationId: a.user.organisationId,
+        notificationSettings: { lateWarningDays: 60 },
+      },
+    });
+    expect((await dashboard.get(a.user)).lateJobCount).toBe(0);
+    await prisma.organisationSettings.update({
+      where: { organisationId: a.user.organisationId },
+      data: { notificationSettings: {} },
+    });
   });
 
   it('still sets up a default route for a workspace that has none', async () => {
