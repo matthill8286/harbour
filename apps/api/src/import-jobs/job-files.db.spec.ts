@@ -445,7 +445,7 @@ describeWithDatabase('job files against PostgreSQL', () => {
       .expect(400);
     await call(a.staff, 'post', `${reading}/confirm`)
       .send({ type: 'V5C', vehicle: { vin: 'wba8e9c50kk416532', year: 2019 } })
-      .expect(200, { type: 'V5C', fields: ['vin', 'year'] });
+      .expect(200, { type: 'V5C', fields: ['vin', 'year'], costAdded: false });
     expect(await vehicle()).toMatchObject({
       vin: 'WBA8E9C50KK416532',
       year: 2019,
@@ -482,6 +482,49 @@ describeWithDatabase('job files against PostgreSQL', () => {
         message: 'This differs from the VIN on the vehicle, WBA8E9C50KK416532.',
       },
     ]);
+
+    // The invoice's price becomes a cost line, and the date is saved, once confirmed.
+    const invoiceReading = staffPath(a, `documents/${invoice.body.id}/reading`);
+    await call(a.staff, 'post', `${invoiceReading}/confirm`)
+      .send({ vehicle: {}, cost: { amount: -1 } })
+      .expect(400);
+    await call(a.staff, 'post', `${invoiceReading}/confirm`)
+      .send({ vehicle: { firstRegistrationDate: '01/03/2019' } })
+      .expect(400);
+    expect(await prisma.cost.count({ where: { organisationId: a.id } })).toBe(
+      0,
+    );
+    await call(a.staff, 'post', `${invoiceReading}/confirm`)
+      .send({
+        type: 'PURCHASE_INVOICE',
+        vehicle: { firstRegistrationDate: '2019-03-01' },
+        cost: {
+          amount: 18450.5,
+          currency: 'GBP',
+          supplier: 'Northgate Motors',
+        },
+      })
+      .expect(200, {
+        type: 'PURCHASE_INVOICE',
+        fields: ['firstRegistrationDate'],
+        costAdded: true,
+      });
+    expect(
+      await prisma.cost.findMany({ where: { organisationId: a.id } }),
+    ).toMatchObject([
+      {
+        importJobId: a.jobId,
+        category: 'OTHER',
+        description: 'Vehicle purchase',
+        currency: 'GBP',
+        supplier: 'Northgate Motors',
+      },
+    ]);
+    expect(await vehicle()).toMatchObject({
+      firstRegistrationDate: new Date('2019-03-01T00:00:00Z'),
+      // The earlier confirmed details are untouched.
+      vin: 'WBA8E9C50KK416532',
+    });
 
     // Deleting the document takes its reading with it.
     await call(

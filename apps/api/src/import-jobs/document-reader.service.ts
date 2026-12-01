@@ -168,10 +168,15 @@ export class DocumentReaderService {
       if (value === undefined || value === '') continue;
       Object.assign(vehicle, {
         [key]:
-          key === 'vin' && typeof value === 'string' ? tidyVin(value) : value,
+          key === 'vin' && typeof value === 'string'
+            ? tidyVin(value)
+            : key === 'firstRegistrationDate'
+              ? new Date(`${value}T00:00:00Z`)
+              : value,
       });
     }
     const saved = Object.keys(vehicle);
+    const cost = dto.cost;
 
     await this.prisma.$transaction(async (tx) => {
       // Only a reading that found something can be confirmed, and only once
@@ -202,14 +207,34 @@ export class DocumentReaderService {
           data: vehicle,
         });
       }
+      if (cost) {
+        // The purchase price from the invoice, as a cost line staff can edit in Money.
+        await tx.cost.create({
+          data: {
+            organisationId: user.organisationId,
+            importJobId: jobId,
+            category: 'OTHER',
+            description: 'Vehicle purchase',
+            amount: cost.amount,
+            currency: (cost.currency ?? 'EUR').toUpperCase(),
+            supplier: cost.supplier?.trim() || null,
+          },
+        });
+      }
     });
     void this.audit.record(user, {
       action: 'DOCUMENT_READING_CONFIRMED',
       entityType: 'Document',
       entityId: documentId,
-      metadata: { importJobId: jobId, type: dto.type ?? null, fields: saved },
+      // What was saved, by name. The amount is in the Money tab, not the log.
+      metadata: {
+        importJobId: jobId,
+        type: dto.type ?? null,
+        fields: saved,
+        costAdded: Boolean(cost),
+      },
     });
-    return { type: dto.type ?? null, fields: saved };
+    return { type: dto.type ?? null, fields: saved, costAdded: Boolean(cost) };
   }
 
   /** Sends the file, and nothing else about the job, to the model. */
