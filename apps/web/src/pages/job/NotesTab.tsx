@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card, EmptyState, Heading, SegmentedControl, Sele
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { useSession } from '../../lib/session';
+import { DraftedUpdates } from './DraftedUpdates';
 import type { JobDetail } from './types';
 import './NotesTab.css';
 
@@ -59,6 +60,7 @@ export function NotesTab({ job }: { job: JobDetail }) {
 
   return (
     <div className={`job-notes${canWrite ? '' : ' is-read-only'}`}>
+      {canWrite ? <DraftedUpdates jobId={job.id} /> : null}
       {canWrite ? (
         <Card className="job-card">
           <form

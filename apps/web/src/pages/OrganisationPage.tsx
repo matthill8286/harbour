@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Avatar, Badge, Button, Card, Heading, Row, Select, Switch, Text, TextInput } from '@atomic-ui/ui-react';
+import { Alert, Avatar, Badge, Button, Card, Checkbox, Heading, Row, Select, Switch, Text, TextInput } from '@atomic-ui/ui-react';
 import {
   INVITEABLE_STAFF_ROLES,
   ROLE_LABELS,
@@ -30,6 +30,7 @@ type OrganisationView = {
   slug: string;
   brandName: string;
   portalShowsPredictedDelivery: boolean;
+  notifications: { briefingEnabled: boolean; briefingHour: number; autoSendStatuses: string[] };
   timezone: string;
   currency: string;
   country: string;
@@ -403,6 +404,74 @@ function Team() {
   );
 }
 
+const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${String(hour).padStart(2, '0')}:00` }));
+
+/** The morning briefing, and which statuses send their customer update without waiting. Admins only. */
+function BriefingAndUpdates({ org }: { org: OrganisationView }) {
+  const queryClient = useQueryClient();
+  const isAdmin = useAuth((state) => state.user?.role === 'ADMIN');
+  const routes = useRoutes();
+  const save = useMutation({
+    mutationFn: (change: Partial<OrganisationView['notifications']>) =>
+      api<OrganisationView>('/organisation', { method: 'PATCH', body: JSON.stringify(change) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+  if (!isAdmin) return null;
+  const { briefingEnabled, briefingHour, autoSendStatuses } = org.notifications;
+  const statuses = (routes.data ?? []).flatMap((route) =>
+    route.stages.flatMap((stage) => stage.statuses.map((status) => ({ code: status.code, label: `${route.shortLabel} · ${status.label}` }))),
+  );
+  const unique = statuses.filter((status, index) => statuses.findIndex((other) => other.code === status.code) === index);
+
+  return (
+    <Card className="account-card">
+      <Heading level={2} size="md">
+        Briefing and customer updates
+      </Heading>
+      <Switch
+        label="Email the team a morning briefing"
+        description="Jobs that are predicted late, not ready to move or have a tracker to check, each with one next step. No email is sent on a morning with nothing to act on."
+        checked={briefingEnabled}
+        onChange={(event) => save.mutate({ briefingEnabled: event.detail.checked })}
+      />
+      {briefingEnabled ? (
+        <Select
+          label={`Send it from this time (${org.timezone})`}
+          options={HOURS}
+          value={String(briefingHour)}
+          onChange={(event) => save.mutate({ briefingHour: Number(event.detail.value) })}
+        />
+      ) : null}
+      <fieldset className="workspace-auto-send">
+        <legend>Send the customer update without waiting, when a job reaches</legend>
+        <Text size="sm" tone="muted">
+          Harbour drafts a customer update each time a job changes status, and it waits in the job's Notes tab for someone to send. Tick a status here only if
+          its update should go to the customer straight away, with nobody reading it first.
+        </Text>
+        <div className="workspace-auto-send-grid">
+          {unique.map((status) => (
+            <Checkbox
+              key={status.code}
+              label={status.label}
+              checked={autoSendStatuses.includes(status.code)}
+              onChange={(event) =>
+                save.mutate({
+                  autoSendStatuses: event.detail.value ? [...autoSendStatuses, status.code] : autoSendStatuses.filter((code) => code !== status.code),
+                })
+              }
+            />
+          ))}
+        </div>
+      </fieldset>
+      {save.isError ? (
+        <Alert tone="danger" heading="The setting was not saved">
+          {message(save.error)}
+        </Alert>
+      ) : null}
+    </Card>
+  );
+}
+
 /** What customers see in the portal beyond the basics. Admins only. */
 function PortalSettings({ org }: { org: OrganisationView }) {
   const queryClient = useQueryClient();
@@ -482,6 +551,7 @@ export function OrganisationPage() {
           <GpsSettings />
           <AiAssistSettings />
           <PortalSettings org={org} />
+          <BriefingAndUpdates org={org} />
           <AgreementsCard />
           <WorkspaceExport slug={org.slug} closure={org.closure} />
         </>

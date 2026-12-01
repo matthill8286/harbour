@@ -17,6 +17,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { AiAssistService } from '../tenancy/ai-assist.service';
 import { AlertPolish } from './alert-polish';
 import { PredictionService } from '../workflow/prediction.service';
+import { UpdateDraftsService } from '../import-jobs/update-drafts.service';
 import {
   jobReadiness,
   needsAttention,
@@ -77,6 +78,7 @@ export class DashboardService {
     private readonly ai: AiAssistService,
     private readonly workflows: WorkflowRoutesService,
     @Optional() private readonly predictions?: PredictionService,
+    @Optional() private readonly drafts?: UpdateDraftsService,
   ) {}
 
   /**
@@ -154,6 +156,11 @@ export class DashboardService {
       this.gpsAlerts(organisationId, now, routeId),
     ]);
     const notReady = await this.notReady(organisationId, routes, now, onRoute);
+    const updates = (await this.drafts?.waiting(
+      organisationId,
+      BOARD_ROWS,
+      routeId,
+    )) ?? { shown: [], total: 0 };
     const late = await this.predictedLate(
       organisationId,
       routes,
@@ -177,6 +184,8 @@ export class DashboardService {
       notReadyJobCount: notReady.total,
       lateJobs: late.shown,
       lateJobCount: late.total,
+      updatesToSend: updates.shown,
+      updatesToSendCount: updates.total,
     };
   }
 
@@ -229,6 +238,8 @@ export class DashboardService {
             expectedDeliveryDate: job.expectedDeliveryDate,
             predictedDate: prediction.date,
             daysLate: prediction.daysLate,
+            earliest: prediction.earliest,
+            latest: prediction.latest,
             estimate: prediction.estimate,
             delayedBy: prediction.delayedBy,
           },

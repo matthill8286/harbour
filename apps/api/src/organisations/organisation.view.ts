@@ -1,3 +1,4 @@
+import { readNotificationSettings } from './notification-settings';
 import { portalShowsPrediction } from './portal-settings';
 export function presentOrganisation(org: {
   id: string;
@@ -12,6 +13,7 @@ export function presentOrganisation(org: {
     brandName: string | null;
     primaryContact: string | null;
     customerPortalSettings?: unknown;
+    notificationSettings?: unknown;
   } | null;
   subscription: { plan: string; status: string; billingCycle: string } | null;
   features: Array<{ flag: string; enabled: boolean }>;
@@ -46,6 +48,8 @@ export function presentOrganisation(org: {
           deleteAfter: org.closure.deleteAfter,
         }
       : null,
+    /** The morning briefing and which statuses send their customer update alone. */
+    notifications: readNotificationSettings(org.settings?.notificationSettings),
     features: Object.fromEntries(
       org.features.map((item) => [item.flag, item.enabled]),
     ),

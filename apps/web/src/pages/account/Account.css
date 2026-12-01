@@ -307,3 +307,23 @@
   padding-block-start: 20px;
   border-block-start: 1px solid var(--impakt-color-border-default);
 }
+
+/* Statuses whose customer update sends by itself. */
+.workspace-auto-send {
+  display: grid;
+  gap: var(--impakt-space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.workspace-auto-send legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.workspace-auto-send-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--impakt-space-2);
+}
