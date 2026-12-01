@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Badge, Button, Card, Dialog, FileUpload, Heading, Row, SegmentedControl, Select, Text } from '@atomic-ui/ui-react';
 import type { ImpaktFileUpload } from '@atomic-ui/ui';
@@ -48,6 +49,8 @@ export function FilesTab({ job }: { job: JobDetail }) {
   const [visible, setVisible] = useState(false);
   const [chosen, setChosen] = useState<File[]>([]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['job', job.id] });
+  // Set by the new job page when a file it read could not be attached to the job it made.
+  const notAttached = (useLocation().state as { notAttached?: string[] } | null)?.notAttached ?? [];
   // Reading a document is offered only when an Admin has turned AI assistance on.
   const assist = useQuery({ queryKey: ['ai-assist'], queryFn: () => api<AiAssistView>('/organisation/ai-assist'), staleTime: 60_000 });
   const canRead = editable && Boolean(assist.data?.available && assist.data.enabled);
@@ -154,6 +157,12 @@ export function FilesTab({ job }: { job: JobDetail }) {
             </Alert>
           ) : null}
         </Card>
+      ) : null}
+
+      {notAttached.length > 0 ? (
+        <Alert tone="warning" heading="Some documents were not attached">
+          {`The job was made, but ${notAttached.join(', ')} could not be attached. Upload ${notAttached.length === 1 ? 'it' : 'them'} here.`}
+        </Alert>
       ) : null}
 
       {share.isError || download.isError ? (
