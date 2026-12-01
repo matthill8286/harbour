@@ -4,7 +4,7 @@ import { Alert, Button, Checkbox, Dialog, Select, Text, TextInput } from '@atomi
 import { DOCUMENT_TYPES, READING_FIELD_LABELS, type VehicleReadingField } from '@vip/shared';
 import { api } from '../../lib/api';
 import { formatCategory } from '../../lib/format';
-import { confirmedVehicle, splitFields, type ReadingView } from '../../lib/document-reading';
+import { confirmedCost, confirmedVehicle, costFromReading, splitFields, type ReadingView } from '../../lib/document-reading';
 
 const TYPE_OPTIONS = DOCUMENT_TYPES.map((value) => ({ value, label: formatCategory(value) }));
 const failure = (error: unknown) => (error instanceof Error ? error.message : 'Try again.');
@@ -19,6 +19,9 @@ export function ReadDocumentDialog({ jobId, document, onClose }: { jobId: string
   const [type, setType] = useState(document.type);
   const [values, setValues] = useState<Partial<Record<VehicleReadingField, string>>>({});
   const [ticked, setTicked] = useState<Set<string>>(new Set());
+  // The invoice's price, offered as a cost line. It is added only when its box is ticked.
+  const [cost, setCost] = useState<{ amount: string; currency: string; supplier: string } | null>(null);
+  const [addCost, setAddCost] = useState(false);
 
   const read = useMutation({
     mutationFn: () => api<ReadingView>(base, { method: 'POST' }),
@@ -28,10 +31,17 @@ export function ReadDocumentDialog({ jobId, document, onClose }: { jobId: string
       setType(reading.proposedType);
       setValues(Object.fromEntries(vehicle.map((field) => [field.key, field.value])));
       setTicked(new Set(vehicle.map((field) => field.key)));
+      setCost(costFromReading(reading.fields));
+      setAddCost(false);
     },
   });
+  const costToSave = cost ? confirmedCost(cost) : null;
   const save = useMutation({
-    mutationFn: () => api(`${base}/confirm`, { method: 'POST', body: JSON.stringify({ type, vehicle: confirmedVehicle(values, ticked) }) }),
+    mutationFn: () =>
+      api(`${base}/confirm`, {
+        method: 'POST',
+        body: JSON.stringify({ type, vehicle: confirmedVehicle(values, ticked), ...(addCost && costToSave ? { cost: costToSave } : {}) }),
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['job', jobId] });
       onClose();
@@ -100,10 +110,35 @@ export function ReadDocumentDialog({ jobId, document, onClose }: { jobId: string
                 />
               </div>
             ))}
+            {cost ? (
+              <div className="job-reading-field">
+                <Checkbox label="Add the price to this job's costs" checked={addCost} onChange={(event) => setAddCost(Boolean(event.detail.value))} />
+                {addCost ? (
+                  <>
+                    <TextInput
+                      label="Amount"
+                      value={cost.amount}
+                      error={costToSave ? '' : 'Enter an amount, such as 18450.00'}
+                      onChange={(e) => setCost({ ...cost, amount: e.detail.value })}
+                    />
+                    <TextInput
+                      label="Currency"
+                      description="Three letters, such as GBP or EUR."
+                      value={cost.currency}
+                      onChange={(e) => setCost({ ...cost, currency: e.detail.value })}
+                    />
+                    <TextInput label="Seller" value={cost.supplier} onChange={(e) => setCost({ ...cost, supplier: e.detail.value })} />
+                    <Text size="sm" tone="muted">
+                      It is added to the Money tab as "Vehicle purchase", where you can change it.
+                    </Text>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
             {split.reference.length > 0 ? (
               <div className="job-reading-reference">
                 <Text size="sm" tone="muted">
-                  Also found. These are shown for you to copy and are not saved.
+                  Also found in the document.
                 </Text>
                 <dl>
                   {split.reference.map((field) => (
@@ -136,7 +171,7 @@ export function ReadDocumentDialog({ jobId, document, onClose }: { jobId: string
             </Button>
           ) : null}
           {reading?.status === 'READ' ? (
-            <Button busy={save.isPending} busyLabel="Saving" onClick={() => save.mutate()}>
+            <Button disabled={addCost && !costToSave} busy={save.isPending} busyLabel="Saving" onClick={() => save.mutate()}>
               Save confirmed details
             </Button>
           ) : null}

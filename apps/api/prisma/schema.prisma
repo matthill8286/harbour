@@ -491,6 +491,8 @@ model Vehicle {
   engineSize             String?
   bodyType               String?
   countryOfRegistration  String?
+  /// The date the vehicle was first registered anywhere, as its V5C shows.
+  firstRegistrationDate  DateTime?
   ukRegistration         String?
   temporaryRegistration  String?
   cyprusRegistration     String?

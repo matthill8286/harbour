@@ -72,3 +72,23 @@ export function lookupFromReading(fields: ProposedField[]): VehicleLookupResult 
     source: 'the uploaded document',
   };
 }
+
+/** The price, currency and seller a reading found, as text for the cost line's inputs. */
+export function costFromReading(fields: ProposedField[]): { amount: string; currency: string; supplier: string } | null {
+  const value = (key: ReadingField) => fields.find((field) => field.key === key)?.value ?? '';
+  if (!value('price')) return null;
+  return { amount: value('price'), currency: value('currency'), supplier: value('seller') };
+}
+
+/**
+ * The cost line to save, or null when the amount is not a number of 0 or more
+ * with at most two decimal places. A currency that is not three letters is
+ * left out, so the workspace's default applies.
+ */
+export function confirmedCost(cost: { amount: string; currency: string; supplier: string }) {
+  const amount = cost.amount.trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(amount)) return null;
+  const currency = cost.currency.trim().toUpperCase();
+  const supplier = cost.supplier.trim();
+  return { amount: Number(amount), ...(/^[A-Z]{3}$/.test(currency) ? { currency } : {}), ...(supplier ? { supplier } : {}) };
+}

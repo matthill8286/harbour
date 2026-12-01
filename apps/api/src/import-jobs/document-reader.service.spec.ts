@@ -50,6 +50,7 @@ function make(options: {
     },
     document: { update: jest.fn() },
     vehicle: { update: jest.fn() },
+    cost: { create: jest.fn() },
   };
   const prisma = {
     document: {
@@ -225,7 +226,11 @@ describe('confirming a reading', () => {
           colour: '',
         },
       }),
-    ).resolves.toEqual({ type: 'V5C', fields: ['vin', 'make', 'year'] });
+    ).resolves.toEqual({
+      type: 'V5C',
+      fields: ['vin', 'make', 'year'],
+      costAdded: false,
+    });
     expect(tx.document.update).toHaveBeenCalledWith({
       where: { id: 'd1' },
       data: { type: 'V5C' },
@@ -242,8 +247,55 @@ describe('confirming a reading', () => {
           importJobId: 'j1',
           type: 'V5C',
           fields: ['vin', 'make', 'year'],
+          costAdded: false,
         },
       }),
+    );
+  });
+
+  it('saves the first registration date as a date', async () => {
+    const { service, tx } = make({});
+    await service.confirm(user, 'j1', 'd1', {
+      vehicle: { firstRegistrationDate: '2019-03-01' },
+    });
+    expect(tx.vehicle.update).toHaveBeenCalledWith({
+      where: { id: 'v1' },
+      data: { firstRegistrationDate: new Date('2019-03-01T00:00:00Z') },
+    });
+    expect(tx.cost.create).not.toHaveBeenCalled();
+  });
+
+  it('adds the price as a cost line only when staff confirm it, and keeps the amount out of the log', async () => {
+    const { service, tx, audit } = make({});
+    await expect(
+      service.confirm(user, 'j1', 'd1', {
+        type: 'PURCHASE_INVOICE',
+        vehicle: {},
+        cost: {
+          amount: 18450.5,
+          currency: 'gbp',
+          supplier: ' Northgate Motors Ltd ',
+        },
+      }),
+    ).resolves.toEqual({
+      type: 'PURCHASE_INVOICE',
+      fields: [],
+      costAdded: true,
+    });
+    expect(tx.cost.create).toHaveBeenCalledWith({
+      data: {
+        organisationId: 'org1',
+        importJobId: 'j1',
+        category: 'OTHER',
+        description: 'Vehicle purchase',
+        amount: 18450.5,
+        currency: 'GBP',
+        supplier: 'Northgate Motors Ltd',
+      },
+    });
+    expect(tx.vehicle.update).not.toHaveBeenCalled();
+    expect(JSON.stringify(audit.record.mock.calls)).not.toMatch(
+      /18450|Northgate/,
     );
   });
 

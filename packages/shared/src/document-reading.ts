@@ -16,12 +16,16 @@ export const VEHICLE_READING_FIELDS = [
   'fuelType',
   'engineSize',
   'bodyType',
+  'firstRegistrationDate',
 ] as const;
 export type VehicleReadingField = (typeof VEHICLE_READING_FIELDS)[number];
 
-/** Fields that are shown for staff to copy, and are not saved by Harbour. */
+/**
+ * Fields that are not on the vehicle. The price, its currency and the seller
+ * can be saved together as a cost line on the job. The document's date is
+ * shown for staff to read.
+ */
 export const REFERENCE_READING_FIELDS = [
-  'firstRegistrationDate',
   'documentDate',
   'seller',
   'price',
@@ -47,7 +51,7 @@ export const READING_FIELD_LABELS: Record<ReadingField, string> = {
   fuelType: 'Fuel',
   engineSize: 'Engine size',
   bodyType: 'Body type',
-  firstRegistrationDate: 'First registered',
+  firstRegistrationDate: 'First registered (YYYY-MM-DD)',
   documentDate: 'Document date',
   seller: 'Seller',
   price: 'Price',
