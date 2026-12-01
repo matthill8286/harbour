@@ -76,7 +76,7 @@ export type SubProcessor = {
 };
 
 /** Changes whenever the list changes, so the record says which list was shown. */
-export const SUB_PROCESSORS_VERSION = '0.1-placeholder';
+export const SUB_PROCESSORS_VERSION = '0.2-placeholder';
 
 /** PLACEHOLDER: a solicitor must confirm each entry, its location and its terms. */
 export const SUB_PROCESSORS: readonly SubProcessor[] = [
@@ -101,10 +101,10 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     location: 'To be confirmed',
   },
   {
-    name: 'OpenAI',
+    name: 'Anthropic',
     purpose:
-      'Drafts customer updates, triage notes and route suggestions from job details when staff ask for them.',
-    location: 'To be confirmed',
+      'Drafts customer updates, triage notes and route suggestions from job details, and reads uploaded documents, only when an Admin has turned on AI assistance for the workspace.',
+    location: 'United States (to be confirmed)',
   },
   {
     name: 'Plate Recognizer',

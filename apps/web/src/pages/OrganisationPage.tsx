@@ -18,6 +18,7 @@ import { PhoneHeader } from '../components/PhoneHeader';
 import { LoadingScreen } from '../components/ui';
 import { InviteOutcome, type InviteDelivery } from '../components/InviteOutcome';
 import { GpsSettings } from './account/GpsSettings';
+import { AiAssistSettings } from './account/AiAssistSettings';
 import { AgreementsCard } from '../components/Agreements';
 import { WorkspaceExport, type WorkspaceClosure } from './account/WorkspaceExport';
 import './account/Account.css';
@@ -447,6 +448,7 @@ export function OrganisationPage() {
           </div>
           <Team />
           <GpsSettings />
+          <AiAssistSettings />
           <AgreementsCard />
           <WorkspaceExport slug={org.slug} closure={org.closure} />
         </>

@@ -29,7 +29,7 @@ export function NotesTab({ job }: { job: JobDetail }) {
   const [visibility, setVisibility] = useState('INTERNAL');
   const [intent, setIntent] = useState('');
   const [tone, setTone] = useState('professional');
-  const [source, setSource] = useState<'log' | 'openai' | null>(null);
+  const [source, setSource] = useState<'log' | 'openai' | 'anthropic' | null>(null);
 
   const save = useMutation({
     mutationFn: () => api(`/import-jobs/${job.id}/notes`, { method: 'POST', body: JSON.stringify({ body: body.trim(), visibility }) }),
@@ -43,7 +43,7 @@ export function NotesTab({ job }: { job: JobDetail }) {
   });
   const draft = useMutation({
     mutationFn: () =>
-      api<{ draft: string; source: 'log' | 'openai' }>(`/import-jobs/${job.id}/draft-customer-note`, {
+      api<{ draft: string; source: 'log' | 'openai' | 'anthropic' }>(`/import-jobs/${job.id}/draft-customer-note`, {
         method: 'POST',
         body: JSON.stringify({ intent: intent.trim() || body.trim(), tone }),
       }),
@@ -96,7 +96,7 @@ export function NotesTab({ job }: { job: JobDetail }) {
               </div>
               <Text size="sm" tone="muted">
                 {source
-                  ? `Drafted ${source === 'openai' ? 'by AI' : "from the job's history"}. Read it through before saving; nothing is sent until you save.`
+                  ? `Drafted ${source !== 'log' ? 'by AI' : "from the job's history"}. Read it through before saving; nothing is sent until you save.`
                   : 'The draft fills the update above. Nothing is sent until you save.'}
               </Text>
             </fieldset>
