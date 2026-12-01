@@ -4,6 +4,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { backgroundJobsEnabled } from '../common/background-jobs';
 import type { ClosureEmail } from '@prisma/client';
 import { NotificationsService } from '../integrations/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -39,7 +40,7 @@ export class ClosureEmailService
   ) {}
 
   onApplicationBootstrap() {
-    this.schedule(FIRST_RUN_MS);
+    if (backgroundJobsEnabled()) this.schedule(FIRST_RUN_MS);
   }
 
   onModuleDestroy() {

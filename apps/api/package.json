@@ -96,6 +96,12 @@
     "watchman": false,
     "moduleNameMapper": {
       "^@vip/shared$": "<rootDir>/../../../packages/shared/src/index.ts"
-    }
+    },
+    "setupFiles": [
+      "<rootDir>/../test/setup-env.ts"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/../test/setup-timeouts.ts"
+    ]
   }
 }

@@ -117,7 +117,10 @@ describeWithDatabase('job files against PostgreSQL', () => {
       .compile();
     app = module.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-    await app.init();
+    // Listening once, as the other HTTP suites do. Unbound, each request opens
+    // and closes its own server, and on a busy machine a request can meet a
+    // closing socket and fail with ECONNRESET.
+    await app.listen(0, '127.0.0.1');
     workflows = module.get(WorkflowRoutesService);
     photoBytes = await sharp({
       create: {
