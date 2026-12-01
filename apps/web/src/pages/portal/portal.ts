@@ -31,6 +31,8 @@ export type PortalLeg = { id: string; type: string; origin: string; destination:
 /** One vehicle in full, as `/portal/jobs/:id` returns it. */
 export type PortalJob = Omit<PortalVehicle, 'coverPhotoId' | 'photoCount' | 'documentCount' | 'completedAt'> & {
   originCountry: string;
+  /** Sent only when the business has chosen to show its customers a predicted date. */
+  predictedDelivery?: { date: string; earliest: string; latest: string; estimate: boolean } | null;
   journeys: PortalLeg[];
   notes: { id: string; body: string; createdAt: string }[];
   documents: PortalDocument[];

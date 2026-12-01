@@ -1,3 +1,4 @@
+import { portalShowsPrediction } from './portal-settings';
 export function presentOrganisation(org: {
   id: string;
   name: string;
@@ -7,7 +8,11 @@ export function presentOrganisation(org: {
   currency: string;
   country: string;
   status: string;
-  settings: { brandName: string | null; primaryContact: string | null } | null;
+  settings: {
+    brandName: string | null;
+    primaryContact: string | null;
+    customerPortalSettings?: unknown;
+  } | null;
   subscription: { plan: string; status: string; billingCycle: string } | null;
   features: Array<{ flag: string; enabled: boolean }>;
   /** Set when the contract has ended and the data waits to be deleted. */
@@ -24,6 +29,10 @@ export function presentOrganisation(org: {
     status: org.status,
     brandName: org.settings?.brandName?.trim() || org.name,
     primaryContact: org.settings?.primaryContact ?? null,
+    /** Whether customers see the predicted delivery date in the portal. */
+    portalShowsPredictedDelivery: portalShowsPrediction(
+      org.settings?.customerPortalSettings,
+    ),
     subscription: org.subscription
       ? {
           plan: org.subscription.plan,

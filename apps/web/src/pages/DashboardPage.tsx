@@ -40,6 +40,16 @@ type Dashboard = {
     importJob: { id: string; reference: string };
   }[];
   overdueTaskCount: number;
+  lateJobCount: number;
+  lateJobs: {
+    id: string;
+    reference: string;
+    expectedDeliveryDate: string | null;
+    predictedDate: string;
+    daysLate: number | null;
+    estimate: boolean;
+    delayedBy: { id: string; name: string } | null;
+  }[];
   notReadyJobCount: number;
   notReadyJobs: {
     id: string;
@@ -233,6 +243,36 @@ export function DashboardPage() {
                 </div>
               )}
             </Card>
+
+            {data.lateJobCount > 0 ? (
+              <Card className="board-card">
+                <div className="board-card-head">
+                  <Heading level={2} size="md">
+                    Predicted late
+                  </Heading>
+                  <Badge tone="danger">{`${data.lateJobCount} ${data.lateJobCount === 1 ? 'job' : 'jobs'}`}</Badge>
+                </div>
+                <div role="list">
+                  {data.lateJobs.map((job) => (
+                    <Row
+                      key={job.id}
+                      role="listitem"
+                      heading={`${job.reference} is predicted ${job.daysLate} days late`}
+                      meta={[
+                        `Predicted ${formatDate(job.predictedDate)}${job.estimate ? ' (estimate)' : ''}`,
+                        job.expectedDeliveryDate ? `expected ${formatDate(job.expectedDeliveryDate)}` : null,
+                        job.delayedBy ? `waiting at ${job.delayedBy.name}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      href={`/jobs/${job.id}?tab=overview`}
+                    >
+                      <span slot="start" className="board-dot" aria-hidden="true" />
+                    </Row>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
 
             {data.notReadyJobCount > 0 ? (
               <Card className="board-card">

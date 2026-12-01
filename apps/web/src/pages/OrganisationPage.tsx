@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Avatar, Badge, Button, Card, Heading, Row, Select, Text, TextInput } from '@atomic-ui/ui-react';
+import { Alert, Avatar, Badge, Button, Card, Heading, Row, Select, Switch, Text, TextInput } from '@atomic-ui/ui-react';
 import {
   INVITEABLE_STAFF_ROLES,
   ROLE_LABELS,
@@ -29,6 +29,7 @@ type OrganisationView = {
   legalName: string | null;
   slug: string;
   brandName: string;
+  portalShowsPredictedDelivery: boolean;
   timezone: string;
   currency: string;
   country: string;
@@ -402,6 +403,37 @@ function Team() {
   );
 }
 
+/** What customers see in the portal beyond the basics. Admins only. */
+function PortalSettings({ org }: { org: OrganisationView }) {
+  const queryClient = useQueryClient();
+  const isAdmin = useAuth((state) => state.user?.role === 'ADMIN');
+  const save = useMutation({
+    mutationFn: (portalShowsPredictedDelivery: boolean) =>
+      api<OrganisationView>('/organisation', { method: 'PATCH', body: JSON.stringify({ portalShowsPredictedDelivery }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+  if (!isAdmin) return null;
+
+  return (
+    <Card className="account-card">
+      <Heading level={2} size="md">
+        Customer portal
+      </Heading>
+      <Switch
+        label="Show customers a predicted delivery date"
+        description="Harbour works out a likely date range from how long past jobs took at each stage. Off: customers see only the expected date you set."
+        checked={org.portalShowsPredictedDelivery}
+        onChange={(event) => save.mutate(event.detail.checked)}
+      />
+      {save.isError ? (
+        <Alert tone="danger" heading="The setting was not saved">
+          {message(save.error)}
+        </Alert>
+      ) : null}
+    </Card>
+  );
+}
+
 /**
  * Workspace, after the Figma frame "Business · Workspace": the company details,
  * the plan and its features, and the team.
@@ -449,6 +481,7 @@ export function OrganisationPage() {
           <Team />
           <GpsSettings />
           <AiAssistSettings />
+          <PortalSettings org={org} />
           <AgreementsCard />
           <WorkspaceExport slug={org.slug} closure={org.closure} />
         </>

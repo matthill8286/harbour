@@ -1,4 +1,4 @@
-import type { StageReadiness } from '@vip/shared';
+import type { DeliveryPrediction, StageReadiness } from '@vip/shared';
 import type { RouteWorkflow, TaskPriority } from '@vip/shared';
 
 /** A job as `/import-jobs/:id` returns it. */
@@ -18,6 +18,8 @@ export type JobDetail = {
   customer: { id: string; firstName: string; lastName: string; email: string | null; phone: string | null };
   /** Whether the job has what its next stage requires. Staff only. */
   readiness?: StageReadiness;
+  /** When the job is likely to be delivered. Dates arrive as text. Staff only. */
+  prediction?: (Omit<DeliveryPrediction, 'date' | 'earliest' | 'latest'> & { date: string; earliest: string; latest: string }) | null;
   vehicle: {
     make: string | null;
     model: string | null;

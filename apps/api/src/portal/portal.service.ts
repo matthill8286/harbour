@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   customerJourney,
@@ -16,6 +17,8 @@ import { FileDeliveryService } from '../integrations/file-delivery.service';
 import { isPicture } from '../integrations/image-renditions';
 import type { AuthUser } from '../auth/auth.types';
 import { WorkflowRoutesService } from '../workflow/workflow-routes.service';
+import { PredictionService } from '../workflow/prediction.service';
+import { portalShowsPrediction } from '../organisations/portal-settings';
 import { toPortalJob } from './portal.view';
 
 const customerSelect = {
@@ -34,6 +37,7 @@ export class PortalService {
     private readonly delivery: FileDeliveryService,
     private readonly workflows: WorkflowRoutesService,
     private readonly audit: AuditService,
+    @Optional() private readonly predictions?: PredictionService,
   ) {}
 
   /** What the customer sees of a job's route: its visible steps, where the job is, and the label. */
@@ -46,6 +50,44 @@ export class PortalService {
       // For the headline: still at the route's first status, or at its last.
       started: status !== routeStatusCodes(route)[0],
       readyToCollect: status === routeStatusCodes(route).slice(-1)[0],
+    };
+  }
+
+  /**
+   * The predicted delivery dates, only when the workspace has chosen to show
+   * them to customers. The customer gets the dates and whether they are an
+   * estimate. What the date rests on and what is holding the job up stay with
+   * staff.
+   */
+  private async predictedDelivery(
+    user: AuthUser,
+    job: {
+      id: string;
+      status: string;
+      routeId: string | null;
+      expectedDeliveryDate: Date | null;
+      createdAt: Date;
+    },
+    route: RouteWorkflow,
+  ) {
+    if (!this.predictions || !job.routeId) return null;
+    const settings = await this.prisma.organisationSettings.findUnique({
+      where: { organisationId: user.organisationId },
+      select: { customerPortalSettings: true },
+    });
+    if (!portalShowsPrediction(settings?.customerPortalSettings)) return null;
+    const predictions = await this.predictions.forJobs(
+      user.organisationId,
+      [job],
+      new Map([[job.routeId, route]]),
+    );
+    const prediction = predictions.get(job.id);
+    if (!prediction) return null;
+    return {
+      date: prediction.date,
+      earliest: prediction.earliest,
+      latest: prediction.latest,
+      estimate: prediction.estimate,
     };
   }
 
@@ -121,6 +163,7 @@ export class PortalService {
     return {
       ...portalJob,
       ...this.view(route, job.status),
+      predictedDelivery: await this.predictedDelivery(user, job, route),
       statusHistory: portalJob.statusHistory.map((entry) => ({
         ...entry,
         label: customerStatusLabel(route, entry.toStatus),
