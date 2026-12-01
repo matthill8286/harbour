@@ -2,9 +2,9 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, FileUpload, Heading, Progress, Select, Text, TextInput } from '@atomic-ui/ui-react';
-import { UK_CYPRUS_ROUTE_KEY, type VehicleCapabilities, type VehicleLookupResult } from '@vip/shared';
+import { UK_CYPRUS_ROUTE_KEY, type ProposedField, type VehicleCapabilities, type VehicleLookupResult } from '@vip/shared';
 import { api } from '../lib/api';
-import { lookupFromReading, type AiAssistView, type ReadingView } from '../lib/document-reading';
+import { lookupFromReading, mergeReadings, type AiAssistView, type ReadingView } from '../lib/document-reading';
 import { formatDate } from '../lib/format';
 import { useSession } from '../lib/session';
 import { useWorkflows } from '../lib/workflows';
@@ -67,6 +67,8 @@ export function JobNewPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [readWarnings, setReadWarnings] = useState<string[]>([]);
+  // The files a job is being started from. They are attached to it once it exists.
+  const [attachments, setAttachments] = useState<{ file: File; type: string }[]>([]);
   // Filling the vehicle from a document is offered only when AI assistance is on.
   const assist = useQuery({ queryKey: ['ai-assist'], queryFn: () => api<AiAssistView>('/organisation/ai-assist'), staleTime: 60_000 });
   const canReadDocuments = Boolean(assist.data?.available && assist.data.enabled);
@@ -109,7 +111,7 @@ export function JobNewPage() {
         body: JSON.stringify({
           customerId,
           ...(route ? { routeId: route.id } : {}),
-          ukRegistration: lookup?.registration ?? registration,
+          ukRegistration: (lookup?.registration ?? registration) || undefined,
           vin: lookup?.vin,
           make: lookup?.make,
           model: lookup?.model,
@@ -120,14 +122,25 @@ export function JobNewPage() {
           engineSize: lookup?.engineSize,
           bodyType: lookup?.bodyType,
           mileage: lookup?.mileage,
-          countryOfRegistration: lookup?.countryOfRegistration ?? 'GB',
+          countryOfRegistration: lookup ? (lookup.countryOfRegistration ?? undefined) : 'GB',
           originCountry,
           destinationCountry,
           registrationCountry,
           expectedDeliveryDate: expectedDeliveryDate || undefined,
         }),
       }),
-    onSuccess: (job) => navigate(`/jobs/${job.id}`),
+    onSuccess: async (job) => {
+      // The job exists now. A file that will not attach must not lose it, so the
+      // files that failed are named on the job's Files tab.
+      const notAttached: string[] = [];
+      for (const { file, type } of attachments) {
+        const body = new FormData();
+        body.append('file', file);
+        body.append('type', type);
+        await api(`/import-jobs/${job.id}/documents`, { method: 'POST', body }).catch(() => notAttached.push(file.name));
+      }
+      navigate(attachments.length > 0 ? `/jobs/${job.id}?tab=files` : `/jobs/${job.id}`, { state: notAttached.length > 0 ? { notAttached } : undefined });
+    },
   });
 
   const selectedCustomer = customers.selected;
@@ -151,6 +164,7 @@ export function JobNewPage() {
       setLookup(result);
       setScanMeta(null);
       setReadWarnings([]);
+      setAttachments([]);
       setStep('confirm');
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : 'The vehicle could not be looked up.');
@@ -173,6 +187,7 @@ export function JobNewPage() {
       setRegistration(result.lookup.registration);
       setScanMeta({ confidence: result.confidence, source: result.source });
       setReadWarnings([]);
+      setAttachments([]);
       setStep('confirm');
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : 'The plate could not be read.');
@@ -181,31 +196,53 @@ export function JobNewPage() {
     }
   }
 
-  /** Fills the vehicle from a V5C or an invoice. Staff check it on the next step before the job is made. */
-  async function readDocument(file: File) {
-    const body = new FormData();
-    body.append('file', file);
+  /**
+   * Fills the vehicle from one or more documents, such as a V5C and an invoice.
+   * Staff check the details on the next step, and the files that were read are
+   * attached to the job when it is made.
+   */
+  async function readDocuments(files: File[]) {
     setLookupError(null);
     setReadWarnings([]);
+    setAttachments([]);
     setLookingUp(true);
     try {
-      const reading = await api<ReadingView>('/documents/read', { method: 'POST', body });
-      if (reading.status === 'UNAVAILABLE') return setLookupError(reading.reason);
-      const found = reading.status === 'READ' ? lookupFromReading(reading.fields) : null;
-      if (reading.status !== 'READ' || !found) {
+      const read: { file: File; fields: ProposedField[]; type: string; warnings: string[] }[] = [];
+      const unread: string[] = [];
+      for (const file of files) {
+        const body = new FormData();
+        body.append('file', file);
+        const reading = await api<ReadingView>('/documents/read', { method: 'POST', body });
+        if (reading.status === 'UNAVAILABLE') return setLookupError(reading.reason);
+        if (reading.status === 'READ') {
+          read.push({ file, fields: reading.fields, type: reading.proposedType, warnings: reading.warnings.map((warning) => warning.message) });
+        } else {
+          unread.push(file.name);
+        }
+      }
+      const merged = mergeReadings(read.map((item) => item.fields));
+      const found = lookupFromReading(merged.fields);
+      if (!found) {
         return setLookupError(
-          reading.status === 'READ'
-            ? 'The document shows no UK registration. Type the registration instead.'
-            : 'Nothing could be read from this document. Type the registration instead.',
+          read.length > 0
+            ? 'The documents show no UK registration and no VIN. Type the registration instead.'
+            : 'Nothing could be read from these documents. Type the registration instead.',
         );
       }
       setLookup(found);
       setRegistration(found.registration);
       setScanMeta(null);
-      setReadWarnings(reading.warnings.map((warning) => warning.message));
+      setAttachments(read.map(({ file, type }) => ({ file, type })));
+      setReadWarnings([
+        ...(merged.vins.length > 1
+          ? [`The documents show different VINs: ${merged.vins.join(' and ')}. The job is made with the first. Check which is right.`]
+          : []),
+        ...new Set(read.flatMap((item) => item.warnings)),
+        ...(unread.length > 0 ? [`Nothing could be read from ${unread.join(', ')}, so it will not be attached. Add it in the Files tab afterwards.`] : []),
+      ]);
       setStep('confirm');
     } catch (err) {
-      setLookupError(err instanceof Error ? err.message : 'The document could not be read.');
+      setLookupError(err instanceof Error ? err.message : 'The documents could not be read.');
     } finally {
       setLookingUp(false);
     }
@@ -378,12 +415,12 @@ export function JobNewPage() {
               ) : null}
               {canReadDocuments ? (
                 <FileUpload
-                  label="Or fill in from a document"
-                  description="A V5C or an invoice, as a PDF or a photo. Harbour sends it to Anthropic's Claude to read, and you check the details on the next step. The file is not kept, so add it to the job afterwards."
+                  label="Or fill in from the documents"
+                  description="A V5C, an invoice or an export certificate, as PDFs or photos. Harbour sends them to Anthropic's Claude to read, you check the details on the next step, and the files are attached to the job."
                   accept="application/pdf,image/jpeg,image/png,image/webp"
+                  manyFiles
                   onFiles={(e) => {
-                    const file = e.detail.files[0];
-                    if (file) void readDocument(file);
+                    if (e.detail.files.length > 0) void readDocuments(e.detail.files);
                   }}
                 />
               ) : null}
@@ -409,7 +446,7 @@ export function JobNewPage() {
                 Confirm job
               </Heading>
               <div className="new-job-vehicle">
-                <span className="new-job-plate">{lookup.registration}</span>
+                <span className="new-job-plate">{lookup.registration || 'No UK reg'}</span>
                 <span>
                   <strong>{vehicleTitle(lookup)}</strong>
                   <Text size="sm" tone="muted">
@@ -428,10 +465,15 @@ export function JobNewPage() {
                 </Text>
               ) : null}
               {readWarnings.map((warning) => (
-                <Alert key={warning} tone="warning" heading="Check the VIN against the document">
+                <Alert key={warning} tone="warning" heading="Check this before making the job">
                   {warning}
                 </Alert>
               ))}
+              {attachments.length > 0 ? (
+                <Text size="sm" tone="muted">
+                  {`Attached when the job is made: ${attachments.map(({ file }) => file.name).join(', ')}.`}
+                </Text>
+              ) : null}
               <div className="new-job-fields">
                 {activeRoutes.length > 1 ? (
                   <Select
@@ -478,7 +520,9 @@ export function JobNewPage() {
             <SummaryItem label="Customer" value={selectedCustomer ? fullName(selectedCustomer) : null} pending="Chosen in step 1" />
             <SummaryItem
               label="Vehicle"
-              value={lookup ? `${vehicleTitle(lookup)} · ${lookup.registration}` : lookingUp ? `Looking up ${registration}` : null}
+              value={
+                lookup ? `${vehicleTitle(lookup)} · ${lookup.registration || lookup.vin || 'no registration'}` : lookingUp ? `Looking up ${registration}` : null
+              }
               pending="Added in step 2"
             />
             {activeRoutes.length > 1 ? (

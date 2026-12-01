@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { confirmedCost, confirmedVehicle, costFromReading, lookupFromReading, splitFields } from './document-reading';
+import { confirmedCost, confirmedVehicle, costFromReading, lookupFromReading, mergeReadings, splitFields } from './document-reading';
 
 const field = (key: string, value: string) => ({ key, value, source: 'Box' }) as never;
 
@@ -39,12 +39,43 @@ describe('lookupFromReading', () => {
       make: 'BMW',
       year: 2019,
       vin: null,
-      source: 'the uploaded document',
+      countryOfRegistration: 'GB',
+      source: 'the uploaded documents',
     });
   });
 
-  it('is null without a UK registration', () => {
-    expect(lookupFromReading([field('vin', 'WBA8E9C50KK416532')])).toBeNull();
+  it('starts a job from a VIN alone, with no registration or country', () => {
+    expect(lookupFromReading([field('vin', 'ZZT231-0012345'), field('make', 'Toyota')])).toMatchObject({
+      registration: '',
+      vin: 'ZZT231-0012345',
+      make: 'Toyota',
+      countryOfRegistration: null,
+    });
+  });
+
+  it('is null with neither a registration nor a VIN', () => {
+    expect(lookupFromReading([field('make', 'BMW')])).toBeNull();
+  });
+});
+
+describe('mergeReadings', () => {
+  it('takes each detail from the first document that shows it', () => {
+    const merged = mergeReadings([
+      [field('ukRegistration', 'KN19 XPL'), field('vin', 'WBA8E9C50KK416532'), field('make', 'BMW')],
+      [field('make', 'B.M.W.'), field('model', '320d'), field('vin', 'WBA8E9C50KK416532')],
+    ]);
+    expect(merged.fields.map((f) => [f.key, f.value])).toEqual([
+      ['ukRegistration', 'KN19 XPL'],
+      ['vin', 'WBA8E9C50KK416532'],
+      ['make', 'BMW'],
+      ['model', '320d'],
+    ]);
+    expect(merged.vins).toEqual(['WBA8E9C50KK416532']);
+  });
+
+  it('keeps every different VIN, so a mismatch can be shown', () => {
+    expect(mergeReadings([[field('vin', 'A')], [field('vin', 'B')], [field('vin', 'A')]]).vins).toEqual(['A', 'B']);
+    expect(mergeReadings([]).fields).toEqual([]);
   });
 });
 

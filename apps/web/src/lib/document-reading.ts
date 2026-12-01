@@ -48,16 +48,32 @@ export function confirmedVehicle(values: Partial<Record<VehicleReadingField, str
 }
 
 /**
+ * Several readings as one: for each detail, the first document that shows it
+ * wins. Every different VIN found is kept, so a mismatch between two documents
+ * can be shown before a job is made from them.
+ */
+export function mergeReadings(readings: ProposedField[][]): { fields: ProposedField[]; vins: string[] } {
+  const fields: ProposedField[] = [];
+  const vins: string[] = [];
+  for (const field of readings.flat()) {
+    if (field.key === 'vin' && !vins.includes(field.value)) vins.push(field.value);
+    if (!fields.some((kept) => kept.key === field.key)) fields.push(field);
+  }
+  return { fields, vins };
+}
+
+/**
  * A reading as the vehicle a new job starts from, or null when the document
- * shows no UK registration, which a new job needs.
+ * shows neither a UK registration nor a VIN. A vehicle with only a VIN or a
+ * chassis number, as on a Japanese export certificate, has no registration yet.
  */
 export function lookupFromReading(fields: ProposedField[]): VehicleLookupResult | null {
   const value = (key: ReadingField) => fields.find((field) => field.key === key)?.value ?? null;
   const registration = value('ukRegistration');
-  if (!registration) return null;
+  if (!registration && !value('vin')) return null;
   const number = (key: ReadingField) => (/^\d+$/.test(value(key) ?? '') ? Number(value(key)) : null);
   return {
-    registration,
+    registration: registration ?? '',
     vin: value('vin'),
     make: value('make'),
     model: value('model'),
@@ -68,8 +84,8 @@ export function lookupFromReading(fields: ProposedField[]): VehicleLookupResult 
     engineSize: value('engineSize'),
     bodyType: value('bodyType'),
     mileage: number('mileage'),
-    countryOfRegistration: 'GB',
-    source: 'the uploaded document',
+    countryOfRegistration: registration ? 'GB' : null,
+    source: 'the uploaded documents',
   };
 }
 
