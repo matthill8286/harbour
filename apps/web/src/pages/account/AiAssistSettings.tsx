@@ -37,9 +37,10 @@ export function AiAssistSettings() {
         <Badge tone={view.enabled && view.available ? 'solid' : 'neutral'}>{view.enabled ? 'On' : 'Off'}</Badge>
       </div>
       <Text size="sm" tone="muted">
-        When this is on, Harbour sends the details of a job to Anthropic, the maker of Claude, to draft customer updates, write triage notes, suggest a route
-        and read uploaded documents. Costs, charges and internal notes are not sent. Staff check every draft before it is saved or sent. Anthropic is on the
-        sub-processor list below.
+        When this is on, Harbour sends the details of a job to Anthropic, the maker of Claude, to draft customer updates, write triage notes and suggest a
+        route. Harbour's own records of costs, charges and internal notes are not sent. A document that staff ask Harbour to read is sent whole, including any
+        names, addresses and prices printed on it. Staff check every draft and every detail before it is saved or sent. Anthropic is on the sub-processor list
+        below.
       </Text>
       {view.available ? (
         <Text size="sm">
