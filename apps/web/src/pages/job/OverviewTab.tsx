@@ -130,7 +130,23 @@ export function OverviewTab({ job, onTab }: { job: JobDetail; onTab: (tab: strin
               </>
             )}
           </div>
+          {!closed && job.prediction ? (
+            <div>
+              <dt>{job.prediction.estimate ? 'Predicted delivery (estimate)' : 'Predicted delivery'}</dt>
+              <dd>{`${formatDate(job.prediction.date)}, likely between ${formatDate(job.prediction.earliest)} and ${formatDate(job.prediction.latest)}`}</dd>
+            </div>
+          ) : null}
         </dl>
+
+        {!closed && job.prediction?.late ? (
+          <Alert tone="warning" heading={`Predicted ${job.prediction.daysLate} days later than expected`}>
+            {`${job.prediction.basis}${job.prediction.delayedBy ? ` The longest wait is at ${job.prediction.delayedBy.name}.` : ''} Update the expected delivery date, or tell the customer.`}
+          </Alert>
+        ) : !closed && job.prediction ? (
+          <Text size="sm" tone="muted">
+            {job.prediction.basis}
+          </Text>
+        ) : null}
 
         {job.readiness?.nextStage ? (
           <Card className="job-card">

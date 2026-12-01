@@ -87,7 +87,17 @@ export function PortalJobPage() {
   const lastEntry = job.statusHistory.at(-1);
   const when = arrived
     ? { label: `Arrived in ${destination}`, value: lastEntry ? formatDate(lastEntry.createdAt) : null }
-    : { label: `Expected in ${destination}`, value: job.expectedDeliveryDate ? formatDate(job.expectedDeliveryDate) : 'Date to follow' };
+    : {
+        label: `Expected in ${destination}`,
+        value: [
+          job.expectedDeliveryDate ? formatDate(job.expectedDeliveryDate) : job.predictedDelivery ? null : 'Date to follow',
+          job.predictedDelivery
+            ? `${job.predictedDelivery.estimate ? 'Estimated' : 'Likely'} between ${formatDate(job.predictedDelivery.earliest)} and ${formatDate(job.predictedDelivery.latest)}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
   const updates = [...job.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const cover = job.photos[0];
   const extra = job.photos.length - PHOTOS_SHOWN;

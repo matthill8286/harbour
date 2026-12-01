@@ -9,6 +9,7 @@ import { NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { CustomersService } from '../customers/customers.service';
+import { PredictionService } from '../workflow/prediction.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { ImportJobsService } from '../import-jobs/import-jobs.service';
 import type { JobListQuery } from '../import-jobs/dto/job-list.query';
@@ -186,6 +187,7 @@ describeWithDatabase('lists against PostgreSQL', () => {
       config,
       { provider: () => 'log' } as never,
       workflows,
+      new PredictionService(prisma),
     );
     tracking = new TrackingService(prisma, none, {
       getConfig: () => ({}),
@@ -384,6 +386,33 @@ describeWithDatabase('lists against PostgreSQL', () => {
     await expect(jobs.get(a.user, `${a.key}-1`)).resolves.toMatchObject({
       readiness: { ready: false },
     });
+  });
+
+  it('lists the jobs predicted to miss their expected delivery date', async () => {
+    const board = await dashboard.get(a.user);
+    // Every open job on the route is expected tomorrow and has most of the route
+    // ahead. Job 1's GPS shows it at its destination, so it is not late.
+    expect(board.lateJobCount).toBe(3);
+    expect(board.lateJobs.map((job) => job.id).sort()).toEqual(ids(a, 0, 2, 3));
+    for (const job of board.lateJobs) {
+      expect(job.daysLate).toBeGreaterThan(3);
+      expect(job.estimate).toBe(true);
+      expect(job.delayedBy?.name).toBeDefined();
+      expect(job.predictedDate.getTime()).toBeGreaterThan(Date.now());
+    }
+    // The latest comes first.
+    const days = board.lateJobs.map((job) => job.daysLate!);
+    expect(days).toEqual([...days].sort((x, y) => y - x));
+
+    // Moving the expected date out to the prediction clears the warning.
+    const id = board.lateJobs[0].id;
+    await prisma.importJob.update({
+      where: { id },
+      data: { expectedDeliveryDate: board.lateJobs[0].predictedDate },
+    });
+    const after = await dashboard.get(a.user);
+    expect(after.lateJobs.map((job) => job.id)).not.toContain(id);
+    expect(after.lateJobCount).toBe(2);
   });
 
   it('still sets up a default route for a workspace that has none', async () => {

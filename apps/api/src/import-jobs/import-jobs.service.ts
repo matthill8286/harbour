@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -28,6 +29,13 @@ import {
 } from '../workflow/workflow-routes.service';
 import { AiAssistService } from '../tenancy/ai-assist.service';
 import { jobReadiness } from './job-readiness';
+import { PredictionService } from '../workflow/prediction.service';
+import {
+  DEFAULT_NEAR_DESTINATION_METERS,
+  isNearDestination,
+  parsePositiveNumber,
+  routeDestination,
+} from '../dashboard/ops-alerts';
 import { jobReferencePrefix } from './job-reference';
 import { afterNewest, newestCursor, toPage } from '../common/pagination';
 import { jobSearch, onRoute } from './job-list';
@@ -127,6 +135,7 @@ export class ImportJobsService {
     private readonly routes: RouteTemplatesService,
     private readonly workflows: WorkflowRoutesService,
     private readonly ai: AiAssistService,
+    @Optional() private readonly predictions?: PredictionService,
   ) {}
 
   /**
@@ -213,10 +222,36 @@ export class ImportJobsService {
     if (!job) {
       throw new NotFoundException('Import job not found');
     }
-    // Staff only: the portal has its own view of a job and never shows this.
+    const route = job.route && toWorkflow(job.route);
+    const last = job.locationEvents?.[0];
+    const near = isNearDestination({
+      status: job.status,
+      current: last
+        ? {
+            latitude: Number(last.latitude),
+            longitude: Number(last.longitude),
+          }
+        : null,
+      destination: routeDestination(job.routeTemplate?.waypoints),
+      radiusMeters: parsePositiveNumber(
+        process.env.GPS_NEAR_DESTINATION_METERS,
+        DEFAULT_NEAR_DESTINATION_METERS,
+      ),
+    });
+    const predictions =
+      route && this.predictions
+        ? await this.predictions.forJobs(
+            user.organisationId,
+            [job],
+            new Map([[job.routeId!, route]]),
+            new Set(near ? [job.id] : []),
+          )
+        : null;
+    // Staff only: the portal has its own view of a job and never shows these.
     return {
       ...this.present(job),
-      readiness: jobReadiness(job.route && toWorkflow(job.route), job),
+      readiness: jobReadiness(route, job),
+      prediction: predictions?.get(job.id) ?? null,
     };
   }
 

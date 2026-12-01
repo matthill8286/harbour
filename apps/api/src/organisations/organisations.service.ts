@@ -20,6 +20,7 @@ import { NotificationsService } from '../integrations/notifications.service';
 import { EmailTransport } from '../integrations/email-transport';
 import type { AuthUser } from '../auth/auth.types';
 import { presentOrganisation } from './organisation.view';
+import { withPrediction } from './portal-settings';
 import { UpdateOrganisationDto } from './dto/organisation.dto';
 import { InviteStaffDto, UpdateMemberDto } from './dto/member.dto';
 import { createInviteToken, inviteExpiresAt } from '../auth/invite-token';
@@ -111,6 +112,24 @@ export class OrganisationsService {
           create: {
             organisationId: user.organisationId,
             brandName: dto.brandName.trim() || null,
+          },
+        });
+      }
+      if (dto.portalShowsPredictedDelivery !== undefined) {
+        const settings = await tx.organisationSettings.findUnique({
+          where: { organisationId: user.organisationId },
+          select: { customerPortalSettings: true },
+        });
+        const customerPortalSettings = withPrediction(
+          settings?.customerPortalSettings,
+          dto.portalShowsPredictedDelivery,
+        );
+        await tx.organisationSettings.upsert({
+          where: { organisationId: user.organisationId },
+          update: { customerPortalSettings },
+          create: {
+            organisationId: user.organisationId,
+            customerPortalSettings,
           },
         });
       }

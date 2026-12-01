@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import {
@@ -11,6 +16,7 @@ import { WorkflowRoutesService } from '../workflow/workflow-routes.service';
 import type { AuthUser } from '../auth/auth.types';
 import { AiAssistService } from '../tenancy/ai-assist.service';
 import { AlertPolish } from './alert-polish';
+import { PredictionService } from '../workflow/prediction.service';
 import {
   jobReadiness,
   needsAttention,
@@ -70,6 +76,7 @@ export class DashboardService {
     private readonly config: ConfigService,
     private readonly ai: AiAssistService,
     private readonly workflows: WorkflowRoutesService,
+    @Optional() private readonly predictions?: PredictionService,
   ) {}
 
   /**
@@ -147,6 +154,13 @@ export class DashboardService {
       this.gpsAlerts(organisationId, now, routeId),
     ]);
     const notReady = await this.notReady(organisationId, routes, now, onRoute);
+    const late = await this.predictedLate(
+      organisationId,
+      routes,
+      now,
+      onRoute,
+      alerts.nearJobIds,
+    );
 
     return {
       activeJobs: counts
@@ -161,7 +175,67 @@ export class DashboardService {
       opsAlertCount: alerts.total,
       notReadyJobs: notReady.shown,
       notReadyJobCount: notReady.total,
+      lateJobs: late.shown,
+      lateJobCount: late.total,
     };
+  }
+
+  /**
+   * Open jobs with an expected delivery date that are predicted to miss it by
+   * more than the warning limit, latest first, with the stage holding each up.
+   */
+  private async predictedLate(
+    organisationId: string,
+    routes: Array<{ id: string; stages: RouteWorkflow['stages'] }>,
+    now: Date,
+    onRoute: { routeId?: string },
+    near: ReadonlySet<string>,
+  ) {
+    if (!this.predictions) return { shown: [], total: 0 };
+    const jobs = await this.prisma.importJob.findMany({
+      where: {
+        organisationId,
+        status: { notIn: CLOSED },
+        expectedDeliveryDate: { not: null },
+        ...onRoute,
+      },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        routeId: true,
+        expectedDeliveryDate: true,
+        createdAt: true,
+      },
+      orderBy: [{ expectedDeliveryDate: 'asc' }, { id: 'asc' }],
+      take: NOT_READY_SCAN,
+    });
+    const predictions = await this.predictions.forJobs(
+      organisationId,
+      jobs,
+      new Map(routes.map((route) => [route.id, route])),
+      near,
+      now,
+    );
+    const late = jobs
+      .flatMap((job) => {
+        const prediction = predictions.get(job.id);
+        if (!prediction?.late) return [];
+        return [
+          {
+            id: job.id,
+            reference: job.reference,
+            routeId: job.routeId,
+            expectedDeliveryDate: job.expectedDeliveryDate,
+            predictedDate: prediction.date,
+            daysLate: prediction.daysLate,
+            estimate: prediction.estimate,
+            delayedBy: prediction.delayedBy,
+          },
+        ];
+      })
+      .sort((a, b) => (b.daysLate ?? 0) - (a.daysLate ?? 0));
+    return { shown: late.slice(0, BOARD_ROWS), total: late.length };
   }
 
   /**
@@ -234,6 +308,8 @@ export class DashboardService {
     return {
       shown: [...trackers.shown, ...near.slice(0, ALERTS_PER_KIND)],
       total: trackers.total + near.length,
+      /** Every open job whose vehicle is at its destination, for the predictions. */
+      nearJobIds: new Set(near.map((alert) => alert.importJobId)),
     };
   }
 

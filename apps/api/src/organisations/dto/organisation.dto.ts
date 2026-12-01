@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsOptional,
   IsString,
   MaxLength,
@@ -39,4 +40,9 @@ export class UpdateOrganisationDto {
   @IsString()
   @IsCountryCode()
   country?: string;
+
+  /** Whether customers see the predicted delivery date in the portal. */
+  @IfSent()
+  @IsBoolean()
+  portalShowsPredictedDelivery?: boolean;
 }
