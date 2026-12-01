@@ -29,9 +29,8 @@ enum MembershipStatus {
 
 enum SubscriptionPlan {
   STARTER
-  BUSINESS
-  PROFESSIONAL
-  ENTERPRISE
+  DESK
+  NETWORK
 }
 
 enum SubscriptionStatus {

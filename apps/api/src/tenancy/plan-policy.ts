@@ -1,15 +1,18 @@
 /**
  * Every rule a plan puts on a workspace is here, and the server checks them.
  *
- * No limit is set. The limits wait until they are defined, so each is `null`,
- * which means no limit and costs no query. Nothing here deletes data, and
- * reading and exporting are never blocked.
+ * Each plan's numbers are in HARBOUR_PLANS in the shared package. A plan caps
+ * its team members. It does not cap jobs: jobs over the month's allowance are
+ * allowed and cost extra, so they are counted and never refused. A licence
+ * from the account service can still set its own ceiling on either. Nothing
+ * here deletes data, and reading and exporting are never blocked.
  */
 import { ForbiddenException } from '@nestjs/common';
 import type { Prisma, SubscriptionPlan } from '@prisma/client';
+import { HARBOUR_PLANS, planIncludesGps } from '@vip/shared';
 
 export type PlanLimits = {
-  /** Import jobs created in one UTC month. */
+  /** Import jobs created in one UTC month. Plans set none: extra jobs are billed. */
   importJobsPerMonth: number | null;
   /** Team members who are active or invited. Customers are not counted. */
   activeStaff: number | null;
@@ -17,14 +20,35 @@ export type PlanLimits = {
 
 export type PlanLimitTable = Record<SubscriptionPlan, PlanLimits>;
 
-const unlimited: PlanLimits = { importJobsPerMonth: null, activeStaff: null };
-
 export const PLAN_LIMITS: PlanLimitTable = {
-  STARTER: unlimited,
-  BUSINESS: unlimited,
-  PROFESSIONAL: unlimited,
-  ENTERPRISE: unlimited,
+  STARTER: {
+    importJobsPerMonth: null,
+    activeStaff: HARBOUR_PLANS.STARTER.staff,
+  },
+  DESK: { importJobsPerMonth: null, activeStaff: HARBOUR_PLANS.DESK.staff },
+  NETWORK: {
+    importJobsPerMonth: null,
+    activeStaff: HARBOUR_PLANS.NETWORK.staff,
+  },
 };
+
+/** Refuses live GPS tracking to a workspace whose plan does not include it. */
+export async function assertPlanIncludesGps(
+  db: Prisma.TransactionClient,
+  organisationId: string,
+): Promise<void> {
+  const subscription = await db.subscription.findUnique({
+    where: { organisationId },
+    select: { plan: true, status: true },
+  });
+  if (planIncludesGps(subscription)) return;
+  throw new ForbiddenException({
+    statusCode: 403,
+    code: 'plan_feature',
+    message:
+      'Live GPS tracking is in the Desk and Network plans. Change plan to use trackers.',
+  });
+}
 
 const LAPSED = new Set(['PAST_DUE', 'SUSPENDED', 'CANCELLED']);
 

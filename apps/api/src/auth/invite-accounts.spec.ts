@@ -176,6 +176,8 @@ function memoryDatabase() {
     user: model('user'),
     organisation: model('organisation'),
     organisationMembership: model('organisationMembership'),
+    // No plan recorded for these workspaces, so no team limit applies.
+    subscription: { findUnique: () => Promise.resolve(null) },
     customer: model('customer'),
     staffInvite: model('staffInvite'),
     portalInvite: model('portalInvite'),

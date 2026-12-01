@@ -22,6 +22,8 @@ describe('OrganisationsService staff invites', () => {
   };
 
   const prisma = {
+    // No plan recorded, so no team limit applies.
+    subscription: { findUnique: jest.fn().mockResolvedValue(null) },
     user: {
       findUnique: jest.fn(),
       create: jest.fn(),

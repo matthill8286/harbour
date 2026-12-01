@@ -27,6 +27,7 @@ import { InviteStaffDto, UpdateMemberDto } from './dto/member.dto';
 import { createInviteToken, inviteExpiresAt } from '../auth/invite-token';
 import { staffMembershipWasAccepted } from '../auth/accepted-membership';
 import { assertWithinPlan, countStaffSeats } from '../tenancy/plan-policy';
+import { monthStartUtc } from '../tenancy/tenant-keys';
 
 const organisationInclude = {
   settings: true,
@@ -99,8 +100,29 @@ export class OrganisationsService {
       throw new NotFoundException('Organisation not found');
     }
     const view = presentOrganisation(organisation);
-    // The end of the contract is the business's own matter, not its customers'.
-    return user.role === 'CUSTOMER' ? { ...view, closure: null } : view;
+    // The end of the contract, and what the plan costs and allows, are the
+    // business's own matters, not its customers'.
+    if (user.role === 'CUSTOMER')
+      return { ...view, closure: null, planUsage: null };
+    return { ...view, planUsage: await this.planUsage(user.organisationId) };
+  }
+
+  /** This month's jobs and the team, against what the plan includes. */
+  private async planUsage(organisationId: string) {
+    const [jobs, staff] = await Promise.all([
+      this.prisma.usageRecord.findUnique({
+        where: {
+          organisationId_metric_periodStart: {
+            organisationId,
+            metric: 'IMPORT_JOBS',
+            periodStart: monthStartUtc(new Date()),
+          },
+        },
+        select: { quantity: true },
+      }),
+      countStaffSeats(this.prisma, organisationId),
+    ]);
+    return { jobsThisMonth: jobs?.quantity ?? 0, staff };
   }
 
   async update(user: AuthUser, dto: UpdateOrganisationDto) {
