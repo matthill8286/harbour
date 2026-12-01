@@ -261,14 +261,18 @@ describeWithDatabase('drafted customer updates', () => {
     expect(await customerNotes(a.jobId)).toMatchObject([
       { body: 'Written by the model.', authorId: a.user.id },
     ]);
-    expect(
-      await prisma.auditLog.count({
+    // The audit entry is written in the background, so it is waited for.
+    const audited = () =>
+      prisma.auditLog.count({
         where: {
           organisationId: a.id,
           action: 'CUSTOMER_UPDATE_SENT_AUTOMATICALLY',
         },
-      }),
-    ).toBe(1);
+      });
+    for (let tries = 0; tries < 50 && (await audited()) === 0; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await audited()).toBe(1);
   });
 
   it("keeps one workspace away from another's drafts", async () => {

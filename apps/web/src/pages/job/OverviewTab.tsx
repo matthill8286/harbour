@@ -28,6 +28,8 @@ export function OverviewTab({ job, onTab }: { job: JobDetail; onTab: (tab: strin
 
   const { closed, editable, next, canCancel, move, label, progress } = useJobStatus(job);
   const ending = closedAt(job);
+  // When the job is predicted to move into the stage it is being checked against.
+  const nextStageOn = job.prediction?.stages.find((stage) => stage.id === job.readiness?.nextStage?.id)?.entersOn;
 
   const tracking = useQuery({
     queryKey: ['tracking', job.id],
@@ -160,7 +162,7 @@ export function OverviewTab({ job, onTab }: { job: JobDetail; onTab: (tab: strin
               <Text tone="muted">{`This job has everything ${job.readiness.nextStage.name} needs.`}</Text>
             ) : (
               <>
-                <Text tone="muted">{`Still needed before ${job.readiness.nextStage.name}:`}</Text>
+                <Text tone="muted">{`Still needed before ${job.readiness.nextStage.name}${nextStageOn ? `, which this job is likely to reach on ${formatDate(nextStageOn)}` : ''}:`}</Text>
                 <ul className="job-readiness">
                   {job.readiness.missing.map((item) => (
                     <li key={`${item.kind}-${item.key}`}>{item.kind === 'document' ? `${item.label}, uploaded in Files` : item.label}</li>

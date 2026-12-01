@@ -58,6 +58,8 @@ type Dashboard = {
     reference: string;
     expectedDeliveryDate: string | null;
     nextStage: { id: string; name: string } | null;
+    /** When the job is predicted to move into that stage, where known. */
+    nextStageOn: string | null;
     missing: { kind: string; key: string; label: string }[];
   }[];
   upcomingDeliveryCount: number;
@@ -315,7 +317,7 @@ export function DashboardPage() {
                       role="listitem"
                       heading={`${job.reference} needs ${job.missing.map((item) => item.label).join(', ')}`}
                       meta={[
-                        job.nextStage ? `Before ${job.nextStage.name}` : null,
+                        job.nextStage ? `Before ${job.nextStage.name}${job.nextStageOn ? `, likely ${formatDate(job.nextStageOn)}` : ''}` : null,
                         job.expectedDeliveryDate ? `Delivery ${formatDate(job.expectedDeliveryDate)}` : null,
                       ]
                         .filter(Boolean)

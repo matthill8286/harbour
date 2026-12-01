@@ -59,21 +59,26 @@ export function jobReadiness(
   return stageReadiness(route ?? { stages: [] }, readinessFacts(job));
 }
 
-/** A job is due to move within this many days of its expected delivery. */
+/** A job is due to move when its next stage is this many days away or fewer. */
 export const DUE_TO_MOVE_DAYS = 3;
 
 /**
- * Whether a job that is not ready needs attention now: its next move takes it
- * into the next stage, or its expected delivery is within three days.
+ * Whether a job that is not ready needs attention now. It does when its next
+ * status change takes it into the stage it is not ready for, when it is
+ * predicted to move into that stage within three days, or when its expected
+ * delivery is within three days.
  */
 export function needsAttention(
   readiness: StageReadiness,
   expectedDeliveryDate: Date | null,
   now: Date,
+  /** When the job is predicted to move into its next stage, where that is known. */
+  entersNextStageOn?: Date | null,
 ): boolean {
   if (readiness.ready) return false;
   if (readiness.atStageEnd) return true;
-  if (!expectedDeliveryDate) return false;
   const limit = now.getTime() + DUE_TO_MOVE_DAYS * 24 * 60 * 60 * 1000;
-  return expectedDeliveryDate.getTime() <= limit;
+  return [entersNextStageOn, expectedDeliveryDate].some(
+    (date) => date && date.getTime() <= limit,
+  );
 }

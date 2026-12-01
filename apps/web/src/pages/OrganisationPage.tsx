@@ -30,7 +30,7 @@ type OrganisationView = {
   slug: string;
   brandName: string;
   portalShowsPredictedDelivery: boolean;
-  notifications: { briefingEnabled: boolean; briefingHour: number; autoSendStatuses: string[] };
+  notifications: { briefingEnabled: boolean; briefingHour: number; autoSendStatuses: string[]; lateWarningDays: number };
   timezone: string;
   currency: string;
   country: string;
@@ -404,6 +404,7 @@ function Team() {
   );
 }
 
+const LATE_LIMITS = [1, 2, 3, 5, 7, 10, 14, 21, 30].map((days) => ({ value: String(days), label: `More than ${days} ${days === 1 ? 'day' : 'days'}` }));
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${String(hour).padStart(2, '0')}:00` }));
 
 /** The morning briefing, and which statuses send their customer update without waiting. Admins only. */
@@ -417,7 +418,7 @@ function BriefingAndUpdates({ org }: { org: OrganisationView }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
   });
   if (!isAdmin) return null;
-  const { briefingEnabled, briefingHour, autoSendStatuses } = org.notifications;
+  const { briefingEnabled, briefingHour, autoSendStatuses, lateWarningDays } = org.notifications;
   const statuses = (routes.data ?? []).flatMap((route) =>
     route.stages.flatMap((stage) => stage.statuses.map((status) => ({ code: status.code, label: `${route.shortLabel} · ${status.label}` }))),
   );
@@ -442,6 +443,13 @@ function BriefingAndUpdates({ org }: { org: OrganisationView }) {
           onChange={(event) => save.mutate({ briefingHour: Number(event.detail.value) })}
         />
       ) : null}
+      <Select
+        label="Warn when a job is predicted this late"
+        description="A job predicted later than its expected delivery date by more than this is flagged on its page, on the Board and in the briefing."
+        options={withValue(LATE_LIMITS, String(lateWarningDays))}
+        value={String(lateWarningDays)}
+        onChange={(event) => save.mutate({ lateWarningDays: Number(event.detail.value) })}
+      />
       <fieldset className="workspace-auto-send">
         <legend>Send the customer update without waiting, when a job reaches</legend>
         <Text size="sm" tone="muted">

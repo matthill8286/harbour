@@ -11,6 +11,7 @@ import {
   MinLength,
   IsTimeZone,
 } from 'class-validator';
+import { MAX_LATE_WARNING_DAYS } from '@vip/shared';
 import { IfSent, IsCountryCode, IsCurrencyCode } from '../../common/validators';
 
 export class UpdateOrganisationDto {
@@ -70,4 +71,11 @@ export class UpdateOrganisationDto {
   @IsString({ each: true })
   @MaxLength(80, { each: true })
   autoSendStatuses?: string[];
+
+  /** Days a job must be predicted late before staff are warned. */
+  @IfSent()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LATE_WARNING_DAYS)
+  lateWarningDays?: number;
 }

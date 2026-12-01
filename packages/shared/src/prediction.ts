@@ -23,8 +23,14 @@ export type StatusDuration = {
 /** Fewer past jobs than this at a status, and the platform's typical time is used. */
 export const MIN_PREDICTION_SAMPLES = 5;
 
-/** Staff are warned when the predicted date is more than this many days after the expected one. */
+/**
+ * Staff are warned when the predicted date is more than this many days after
+ * the expected one, unless the workspace has set its own limit.
+ */
 export const LATE_WARNING_DAYS = 3;
+
+/** The widest late limit a workspace can set. */
+export const MAX_LATE_WARNING_DAYS = 60;
 
 /** When GPS shows the vehicle at its destination, delivery is at most this many days away. */
 export const NEAR_DESTINATION_DAYS = 2;
@@ -68,6 +74,8 @@ export type PredictionInput = {
   measured: Readonly<Record<string, StatusDuration | undefined>>;
   /** True when GPS shows the vehicle at the route's destination. Left out with no GPS. */
   nearDestination?: boolean;
+  /** Days late before staff are warned. The workspace sets it; the default is three. */
+  lateWarningDays?: number;
   now: Date;
 };
 
@@ -86,6 +94,8 @@ export type DeliveryPrediction = {
   late: boolean;
   /** The stage holding the job up, or the longest stage still ahead. Null when not late. */
   delayedBy: { id: string; name: string } | null;
+  /** Each stage still ahead, with the date the job is likely to move into it. */
+  stages: Array<{ id: string; name: string; entersOn: Date }>;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -133,8 +143,18 @@ export function predictDelivery(
 
   // The longest wait still ahead, for naming what a late job is waiting on.
   let longest = { status: input.status, days: typical };
+  // Days from now until the job moves into each stage ahead of the one it is in.
+  const currentStage = stageOf(input.status);
+  const entries = new Map<string, { name: string; days: number }>();
+  const enters = (status: string, days: number) => {
+    const stage = stageOf(status);
+    if (stage && stage !== currentStage && !entries.has(stage.id)) {
+      entries.set(stage.id, { name: stage.name, days });
+    }
+  };
   // Every status between here and the last one. Reaching the last is delivery.
   for (const status of codes.slice(at + 1, -1)) {
+    enters(status, typical);
     const duration = durationOf(status);
     quick += duration.quick;
     typical += duration.typical;
@@ -143,6 +163,7 @@ export function predictDelivery(
       longest = { status, days: duration.typical };
     }
   }
+  enters(codes[codes.length - 1], typical);
 
   let basis = estimate
     ? 'An estimate from typical times for this route, because this workspace has too few finished jobs to measure its own.'
@@ -152,13 +173,21 @@ export function predictDelivery(
     typical = NEAR_DESTINATION_DAYS;
     slow = Math.min(slow, NEAR_DESTINATION_DAYS * 2);
     basis = 'GPS shows the vehicle at its destination, so delivery is close.';
+    // No stage can be entered after the delivery it leads to.
+    for (const entry of entries.values()) {
+      entry.days = Math.min(entry.days, typical);
+    }
   }
 
   const date = addDays(input.now, typical);
   const daysLate = input.expectedDeliveryDate
     ? Math.round((date.getTime() - input.expectedDeliveryDate.getTime()) / DAY)
     : null;
-  const late = daysLate !== null && daysLate > LATE_WARNING_DAYS;
+  const limit =
+    typeof input.lateWarningDays === 'number' && input.lateWarningDays >= 0
+      ? input.lateWarningDays
+      : LATE_WARNING_DAYS;
+  const late = daysLate !== null && daysLate > limit;
   // A job that has overstayed its current status is held up there. Otherwise
   // the longest wait still ahead explains the date.
   const cause = elapsed > current.slow ? input.status : longest.status;
@@ -172,5 +201,10 @@ export function predictDelivery(
     daysLate,
     late,
     delayedBy: stage ? { id: stage.id, name: stage.name } : null,
+    stages: [...entries].map(([id, entry]) => ({
+      id,
+      name: entry.name,
+      entersOn: addDays(input.now, entry.days),
+    })),
   };
 }
