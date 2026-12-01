@@ -122,3 +122,27 @@
     max-inline-size: 9.5rem;
   }
 }
+
+/* The read-document dialog: a tick box beside each proposed detail. */
+.job-reading-field {
+  display: grid;
+  gap: var(--impakt-space-2);
+}
+
+.job-reading-reference dl {
+  display: grid;
+  gap: var(--impakt-space-2);
+  margin: var(--impakt-space-2) 0 0;
+}
+
+.job-reading-reference dt {
+  font-weight: 600;
+}
+
+.job-reading-reference dd {
+  margin: 0;
+}
+
+.job-reading-source {
+  color: var(--impakt-color-text-muted);
+}

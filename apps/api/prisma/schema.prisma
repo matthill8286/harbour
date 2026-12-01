@@ -169,6 +169,7 @@ model Organisation {
   locationEvents   LocationEvent[]
   journeys         Journey[]
   documents        Document[]
+  documentReadings DocumentReading[]
   photos           Photo[]
   tasks            Task[]
   costs            Cost[]
@@ -384,6 +385,7 @@ model User {
   assignedTasks        Task[]              @relation("TaskAssignee")
   notes                Note[]
   documents            Document[]
+  documentReadings     DocumentReading[] @relation("DocumentReadingReadBy")
   photos               Photo[]
   statusChanges        JobStatusHistory[]
   auditLogs            AuditLog[]
@@ -820,9 +822,36 @@ model Document {
   uploadedBy      User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   customerVisible Boolean      @default(false)
   createdAt       DateTime     @default(now())
+  reading         DocumentReading?
 
   @@index([importJobId])
   @@index([organisationId, importJobId])
+}
+
+enum DocumentReadingStatus {
+  READ
+  UNREADABLE
+}
+
+/// What the document reader proposed for one document. It is a proposal only:
+/// nothing here is on the vehicle or the job until staff confirm it.
+model DocumentReading {
+  id             String                @id @default(cuid())
+  organisationId String
+  organisation   Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  documentId     String                @unique
+  document       Document              @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  status         DocumentReadingStatus
+  proposedType   DocumentType?
+  /// Array of { key, value, source }.
+  fields         Json                  @default("[]")
+  readById       String?
+  readBy         User?                 @relation("DocumentReadingReadBy", fields: [readById], references: [id], onDelete: SetNull)
+  createdAt      DateTime              @default(now())
+  /// Set when staff confirmed fields from this reading.
+  appliedAt      DateTime?
+
+  @@index([organisationId])
 }
 
 model Photo {

@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Badge, Button, Card, Dialog, FileUpload, Heading, Row, SegmentedControl, Select, Text } from '@atomic-ui/ui-react';
 import type { ImpaktFileUpload } from '@atomic-ui/ui';
 import { DOCUMENT_TYPES, PHOTO_CATEGORIES } from '@vip/shared';
 import { api, downloadApiFile } from '../../lib/api';
 import { formatBytes, formatCategory, formatDate } from '../../lib/format';
 import { AuthenticatedImage } from '../../components/AuthenticatedImage';
+import type { AiAssistView } from '../../lib/document-reading';
+import { ReadDocumentDialog } from './ReadDocumentDialog';
 import { useJobStatus } from './useJobStatus';
 import type { JobDetail } from './types';
 import './FilesTab.css';
@@ -46,6 +48,10 @@ export function FilesTab({ job }: { job: JobDetail }) {
   const [visible, setVisible] = useState(false);
   const [chosen, setChosen] = useState<File[]>([]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['job', job.id] });
+  // Reading a document is offered only when an Admin has turned AI assistance on.
+  const assist = useQuery({ queryKey: ['ai-assist'], queryFn: () => api<AiAssistView>('/organisation/ai-assist'), staleTime: 60_000 });
+  const canRead = editable && Boolean(assist.data?.available && assist.data.enabled);
+  const [reading, setReading] = useState<JobDetail['documents'][number] | null>(null);
 
   const upload = useMutation({
     mutationFn: async () => {
@@ -237,6 +243,11 @@ export function FilesTab({ job }: { job: JobDetail }) {
                   </span>
                   <span slot="end" className="job-doc-end">
                     {doc.customerVisible ? <Badge tone="solid">Visible to customer</Badge> : <Badge>Internal</Badge>}
+                    {canRead ? (
+                      <Button size="sm" variant="ghost" onClick={() => setReading(doc)}>
+                        Read
+                      </Button>
+                    ) : null}
                     {editable ? (
                       <Button size="sm" variant="ghost" onClick={() => share.mutate({ kind: 'documents', id: doc.id, customerVisible: !doc.customerVisible })}>
                         {doc.customerVisible ? 'Hide' : 'Share'}
@@ -259,6 +270,8 @@ export function FilesTab({ job }: { job: JobDetail }) {
           )}
         </Card>
       </div>
+
+      {reading ? <ReadDocumentDialog jobId={job.id} document={reading} onClose={() => setReading(null)} /> : null}
 
       {doomed ? (
         <Dialog open heading={doomed.kind === 'photos' ? 'Delete this photo?' : 'Delete this document?'} onClose={() => setDoomed(null)}>

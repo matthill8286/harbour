@@ -30,6 +30,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowRoutesService } from '../workflow/workflow-routes.service';
 import { JobFilesController } from './job-files.controller';
 import { JobFilesService } from './job-files.service';
+import { DocumentReaderService } from './document-reader.service';
+import { AiAssistService } from '../tenancy/ai-assist.service';
 
 const url = process.env.TEST_DATABASE_URL;
 const describeWithDatabase = url ? describe : describe.skip;
@@ -45,6 +47,22 @@ const binary = (
   const chunks: Buffer[] = [];
   stream.on('data', (chunk: Buffer) => chunks.push(chunk));
   stream.on('end', () => done(null, Buffer.concat(chunks)));
+};
+
+/** Stands in for the model: AI assistance is on, and every file reads as this V5C. */
+const assist = {
+  enabled: jest.fn(() => Promise.resolve(true)),
+  completeJson: jest.fn(() =>
+    Promise.resolve({
+      readable: true,
+      documentType: 'V5C',
+      fields: [
+        { key: 'ukRegistration', value: 'KN19 XPL', source: 'A' },
+        { key: 'vin', value: 'WBA8E9C50KK416532', source: 'E' },
+        { key: 'make', value: 'BMW', source: 'D.1' },
+      ],
+    }),
+  ),
 };
 
 describeWithDatabase('job files against PostgreSQL', () => {
@@ -82,6 +100,8 @@ describeWithDatabase('job files against PostgreSQL', () => {
       controllers: [JobFilesController, PortalController],
       providers: [
         JobFilesService,
+        DocumentReaderService,
+        { provide: AiAssistService, useValue: assist },
         PortalService,
         FileDeliveryService,
         StorageService,
@@ -389,6 +409,121 @@ describeWithDatabase('job files against PostgreSQL', () => {
     );
     const job = await call(w.customer, 'get', `/portal/jobs/${w.jobId}`);
     expect(JSON.stringify(job.body)).not.toContain('storageKey');
+  });
+
+  it('reads a document, saves nothing until staff confirm, and confirms once', async () => {
+    const a = await workspace();
+    const uploaded = await upload(
+      a,
+      'documents',
+      Buffer.from('%PDF-1.4'),
+      'v5c.pdf',
+      'application/pdf',
+    );
+    const reading = staffPath(a, `documents/${uploaded.body.id}/reading`);
+    const vehicle = () =>
+      prisma.vehicle.findFirstOrThrow({ where: { organisationId: a.id } });
+
+    await call(a.staff, 'get', reading).expect(200, { reading: null });
+    const read = await call(a.staff, 'post', reading).expect(200);
+    expect(read.body).toMatchObject({
+      status: 'READ',
+      proposedType: 'V5C',
+      warnings: [],
+      appliedAt: null,
+    });
+    // A proposal only: the vehicle and the document's type are as they were.
+    expect(await vehicle()).toMatchObject({ vin: null, make: null });
+    expect(
+      await prisma.document.findUniqueOrThrow({
+        where: { id: uploaded.body.id as string },
+      }),
+    ).toMatchObject({ type: 'OTHER' });
+
+    await call(a.staff, 'post', `${reading}/confirm`)
+      .send({ type: 'SECRET', vehicle: {} })
+      .expect(400);
+    await call(a.staff, 'post', `${reading}/confirm`)
+      .send({ type: 'V5C', vehicle: { vin: 'wba8e9c50kk416532', year: 2019 } })
+      .expect(200, { type: 'V5C', fields: ['vin', 'year'] });
+    expect(await vehicle()).toMatchObject({
+      vin: 'WBA8E9C50KK416532',
+      year: 2019,
+      make: null,
+    });
+    const kept = await call(a.staff, 'get', reading).expect(200);
+    expect(kept.body.reading.appliedAt).not.toBeNull();
+    await call(a.staff, 'post', `${reading}/confirm`)
+      .send({ vehicle: { make: 'Audi' } })
+      .expect(409);
+    expect(await vehicle()).toMatchObject({ make: null });
+
+    // A second document with another VIN is flagged against the vehicle and the first.
+    assist.completeJson.mockResolvedValueOnce({
+      readable: true,
+      documentType: 'PURCHASE_INVOICE',
+      fields: [{ key: 'vin', value: 'WBA8E9C50KK416539', source: 'Line 1' }],
+    });
+    const invoice = await upload(
+      a,
+      'documents',
+      Buffer.from('%PDF-1.4'),
+      'invoice.pdf',
+      'application/pdf',
+    );
+    const second = await call(
+      a.staff,
+      'post',
+      staffPath(a, `documents/${invoice.body.id}/reading`),
+    ).expect(200);
+    expect(second.body.warnings).toEqual([
+      {
+        field: 'vin',
+        message: 'This differs from the VIN on the vehicle, WBA8E9C50KK416532.',
+      },
+    ]);
+
+    // Deleting the document takes its reading with it.
+    await call(
+      a.staff,
+      'delete',
+      staffPath(a, `documents/${uploaded.body.id}`),
+    ).expect(204);
+    expect(
+      await prisma.documentReading.count({ where: { organisationId: a.id } }),
+    ).toBe(1);
+  });
+
+  it('keeps one organisation away from another one’s readings', async () => {
+    const [a, b] = [await workspace(), await workspace()];
+    const document = await upload(
+      a,
+      'documents',
+      Buffer.from('%PDF-1.4'),
+      'a.pdf',
+      'application/pdf',
+    );
+    await call(
+      a.staff,
+      'post',
+      staffPath(a, `documents/${document.body.id}/reading`),
+    ).expect(200);
+    const asked = assist.completeJson.mock.calls.length;
+    for (const job of [a, b]) {
+      const path = staffPath(job, `documents/${document.body.id}/reading`);
+      await call(b.staff, 'get', path).expect(404);
+      await call(b.staff, 'post', path).expect(404);
+      await call(b.staff, 'post', `${path}/confirm`)
+        .send({ vehicle: { make: 'Audi' } })
+        .expect(404);
+      await call(b.customer, 'post', path).expect(403);
+    }
+    expect(assist.completeJson).toHaveBeenCalledTimes(asked);
+    expect(
+      await prisma.vehicle.findFirstOrThrow({
+        where: { organisationId: a.id },
+      }),
+    ).toMatchObject({ make: null });
   });
 
   it('keeps one organisation away from another one’s files', async () => {

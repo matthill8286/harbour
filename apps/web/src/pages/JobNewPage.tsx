@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, FileUpload, Heading, Progress, Select, Text, TextInput } from '@atomic-ui/ui-react';
 import { UK_CYPRUS_ROUTE_KEY, type VehicleCapabilities, type VehicleLookupResult } from '@vip/shared';
 import { api } from '../lib/api';
+import { lookupFromReading, type AiAssistView, type ReadingView } from '../lib/document-reading';
 import { formatDate } from '../lib/format';
 import { useSession } from '../lib/session';
 import { useWorkflows } from '../lib/workflows';
@@ -65,6 +66,10 @@ export function JobNewPage() {
   };
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
+  const [readWarnings, setReadWarnings] = useState<string[]>([]);
+  // Filling the vehicle from a document is offered only when AI assistance is on.
+  const assist = useQuery({ queryKey: ['ai-assist'], queryFn: () => api<AiAssistView>('/organisation/ai-assist'), staleTime: 60_000 });
+  const canReadDocuments = Boolean(assist.data?.available && assist.data.enabled);
 
   // Without a real provider, a live workspace has no lookup or scan. The screen says so.
   const capabilities = useQuery({
@@ -145,6 +150,7 @@ export function JobNewPage() {
       });
       setLookup(result);
       setScanMeta(null);
+      setReadWarnings([]);
       setStep('confirm');
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : 'The vehicle could not be looked up.');
@@ -166,9 +172,40 @@ export function JobNewPage() {
       setLookup(result.lookup);
       setRegistration(result.lookup.registration);
       setScanMeta({ confidence: result.confidence, source: result.source });
+      setReadWarnings([]);
       setStep('confirm');
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : 'The plate could not be read.');
+    } finally {
+      setLookingUp(false);
+    }
+  }
+
+  /** Fills the vehicle from a V5C or an invoice. Staff check it on the next step before the job is made. */
+  async function readDocument(file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    setLookupError(null);
+    setReadWarnings([]);
+    setLookingUp(true);
+    try {
+      const reading = await api<ReadingView>('/documents/read', { method: 'POST', body });
+      if (reading.status === 'UNAVAILABLE') return setLookupError(reading.reason);
+      const found = reading.status === 'READ' ? lookupFromReading(reading.fields) : null;
+      if (reading.status !== 'READ' || !found) {
+        return setLookupError(
+          reading.status === 'READ'
+            ? 'The document shows no UK registration. Type the registration instead.'
+            : 'Nothing could be read from this document. Type the registration instead.',
+        );
+      }
+      setLookup(found);
+      setRegistration(found.registration);
+      setScanMeta(null);
+      setReadWarnings(reading.warnings.map((warning) => warning.message));
+      setStep('confirm');
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : 'The document could not be read.');
     } finally {
       setLookingUp(false);
     }
@@ -339,6 +376,17 @@ export function JobNewPage() {
                   Plate scanning is not available. Type the registration instead.
                 </Text>
               ) : null}
+              {canReadDocuments ? (
+                <FileUpload
+                  label="Or fill in from a document"
+                  description="A V5C or an invoice, as a PDF or a photo. Harbour sends it to Anthropic's Claude to read, and you check the details on the next step. The file is not kept, so add it to the job afterwards."
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  onFiles={(e) => {
+                    const file = e.detail.files[0];
+                    if (file) void readDocument(file);
+                  }}
+                />
+              ) : null}
               {lookupError ? (
                 <Alert tone="danger" heading="The vehicle could not be looked up">
                   {lookupError}
@@ -374,6 +422,16 @@ export function JobNewPage() {
                   </Text>
                 </span>
               </div>
+              {lookup.vin ? (
+                <Text size="sm" tone="muted">
+                  {`VIN ${lookup.vin}`}
+                </Text>
+              ) : null}
+              {readWarnings.map((warning) => (
+                <Alert key={warning} tone="warning" heading="Check the VIN against the document">
+                  {warning}
+                </Alert>
+              ))}
               <div className="new-job-fields">
                 {activeRoutes.length > 1 ? (
                   <Select
