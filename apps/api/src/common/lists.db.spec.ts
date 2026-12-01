@@ -174,7 +174,8 @@ describeWithDatabase('lists against PostgreSQL', () => {
       none,
       none,
       none,
-      none,
+      // A job's page shows its corridor template. These tests do not look at it.
+      { present: (template: unknown) => template } as never,
       workflows,
       none,
     );
@@ -334,6 +335,54 @@ describeWithDatabase('lists against PostgreSQL', () => {
     );
     await expect(dashboard.get(a.user, a.route.id)).resolves.toMatchObject({
       opsAlertCount: 2,
+    });
+  });
+
+  it('lists the jobs that are not ready for their next stage, and drops one once it is', async () => {
+    const board = await dashboard.get(a.user);
+    // Jobs 0 and 1 are in the first stage and 2 and 3 in the second. Job 4 has no route.
+    expect(board.notReadyJobCount).toBe(4);
+    expect(board.notReadyJobs.map((job) => job.id).sort()).toEqual(
+      ids(a, 0, 1, 2, 3),
+    );
+    const first = board.notReadyJobs.find((job) => job.id === `${a.key}-0`)!;
+    expect(first.nextStage?.name).toBe('Registration');
+    expect(first.missing.map((item) => item.key)).toEqual([
+      'V5C',
+      'PURCHASE_INVOICE',
+      'vin',
+      'model',
+    ]);
+    expect(board.notReadyJobs.every((job) => job.id.startsWith(a.key))).toBe(
+      true,
+    );
+
+    const id = `${a.key}-0`;
+    await prisma.vehicle.update({
+      where: { id },
+      data: { vin: 'WBA8E9C50KK416532', model: '3' },
+    });
+    for (const type of ['V5C', 'PURCHASE_INVOICE'] as const) {
+      await prisma.document.create({
+        data: {
+          organisationId: a.user.organisationId,
+          importJobId: id,
+          type,
+          name: `${type}.pdf`,
+          mimeType: 'application/pdf',
+          storageKey: `${a.user.organisationId}/jobs/${id}/documents/${type}.pdf`,
+          sizeBytes: 1,
+        },
+      });
+    }
+    const after = await dashboard.get(a.user);
+    expect(after.notReadyJobCount).toBe(3);
+    expect(after.notReadyJobs.map((job) => job.id)).not.toContain(id);
+    await expect(jobs.get(a.user, id)).resolves.toMatchObject({
+      readiness: { ready: true, nextStage: { name: 'Registration' } },
+    });
+    await expect(jobs.get(a.user, `${a.key}-1`)).resolves.toMatchObject({
+      readiness: { ready: false },
     });
   });
 

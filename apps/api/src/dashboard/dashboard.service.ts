@@ -1,12 +1,21 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
-import { isTerminalStatus, TERMINAL_STATUSES } from '@vip/shared';
+import {
+  isTerminalStatus,
+  TERMINAL_STATUSES,
+  type RouteWorkflow,
+} from '@vip/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowRoutesService } from '../workflow/workflow-routes.service';
 import type { AuthUser } from '../auth/auth.types';
 import { AiAssistService } from '../tenancy/ai-assist.service';
 import { AlertPolish } from './alert-polish';
+import {
+  jobReadiness,
+  needsAttention,
+  readinessSelect,
+} from '../import-jobs/job-readiness';
 import {
   enrichOpsAlertsHeuristic,
   type EnrichedOpsAlert,
@@ -26,6 +35,9 @@ import {
 const BOARD_ROWS = 8;
 /** How many GPS alerts of each kind it lists. The rest are counted. */
 export const ALERTS_PER_KIND = 25;
+
+/** The most open jobs the Board checks for readiness in one load. */
+const NOT_READY_SCAN = 1000;
 
 const CLOSED = [...TERMINAL_STATUSES];
 
@@ -134,6 +146,7 @@ export class DashboardService {
       this.prisma.importJob.count({ where: arriving }),
       this.gpsAlerts(organisationId, now, routeId),
     ]);
+    const notReady = await this.notReady(organisationId, routes, now, onRoute);
 
     return {
       activeJobs: counts
@@ -146,7 +159,61 @@ export class DashboardService {
       upcomingDeliveryCount,
       opsAlerts: this.enrichOpsAlerts(organisationId, alerts.shown),
       opsAlertCount: alerts.total,
+      notReadyJobs: notReady.shown,
+      notReadyJobCount: notReady.total,
     };
+  }
+
+  /**
+   * Open jobs that lack something their next stage requires and are about to
+   * need it: their next move enters that stage, or delivery is expected within
+   * three days. It reads a few columns of each open job, never its files.
+   */
+  private async notReady(
+    organisationId: string,
+    routes: Array<{ id: string; stages: RouteWorkflow['stages'] }>,
+    now: Date,
+    onRoute: { routeId?: string },
+  ) {
+    // A route with no requirements cannot hold a job back, so its jobs are not read.
+    const checked = routes.filter((route) =>
+      route.stages.some(
+        (stage) =>
+          stage.requiredDocuments.length > 0 || stage.requiredFields.length > 0,
+      ),
+    );
+    if (checked.length === 0) return { shown: [], total: 0 };
+    const byId = new Map(checked.map((route) => [route.id, route]));
+    const jobs = await this.prisma.importJob.findMany({
+      where: {
+        organisationId,
+        status: { notIn: CLOSED },
+        routeId: onRoute.routeId ?? { in: [...byId.keys()] },
+      },
+      select: {
+        id: true,
+        reference: true,
+        routeId: true,
+        ...readinessSelect,
+      },
+      orderBy: [{ expectedDeliveryDate: 'asc' }, { id: 'asc' }],
+      take: NOT_READY_SCAN,
+    });
+    const waiting = jobs.flatMap((job) => {
+      const readiness = jobReadiness(byId.get(job.routeId ?? ''), job);
+      if (!needsAttention(readiness, job.expectedDeliveryDate, now)) return [];
+      return [
+        {
+          id: job.id,
+          reference: job.reference,
+          routeId: job.routeId,
+          expectedDeliveryDate: job.expectedDeliveryDate,
+          nextStage: readiness.nextStage,
+          missing: readiness.missing,
+        },
+      ];
+    });
+    return { shown: waiting.slice(0, BOARD_ROWS), total: waiting.length };
   }
 
   /**

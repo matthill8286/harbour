@@ -132,6 +132,29 @@ export function OverviewTab({ job, onTab }: { job: JobDetail; onTab: (tab: strin
           </div>
         </dl>
 
+        {job.readiness?.nextStage ? (
+          <Card className="job-card">
+            <div className="job-card-head">
+              <Heading level={2} size="md">
+                {`Ready for ${job.readiness.nextStage.name}?`}
+              </Heading>
+              <Badge tone={job.readiness.ready ? 'solid' : 'danger'}>{job.readiness.ready ? 'Ready' : 'Not ready'}</Badge>
+            </div>
+            {job.readiness.ready ? (
+              <Text tone="muted">{`This job has everything ${job.readiness.nextStage.name} needs.`}</Text>
+            ) : (
+              <>
+                <Text tone="muted">{`Still needed before ${job.readiness.nextStage.name}:`}</Text>
+                <ul className="job-readiness">
+                  {job.readiness.missing.map((item) => (
+                    <li key={`${item.kind}-${item.key}`}>{item.kind === 'document' ? `${item.label}, uploaded in Files` : item.label}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+        ) : null}
+
         <Card className="job-card">
           <div className="job-card-head">
             <div>

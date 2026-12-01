@@ -393,3 +393,23 @@
     inline-size: 100%;
   }
 }
+
+/* What a stage requires: two groups of tick boxes. */
+.routes-requirements {
+  display: grid;
+  gap: var(--impakt-space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.routes-requirements legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.routes-requirement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--impakt-space-2);
+}

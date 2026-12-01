@@ -27,6 +27,7 @@ import {
   type RouteRow,
 } from '../workflow/workflow-routes.service';
 import { AiAssistService } from '../tenancy/ai-assist.service';
+import { jobReadiness } from './job-readiness';
 import { jobReferencePrefix } from './job-reference';
 import { afterNewest, newestCursor, toPage } from '../common/pagination';
 import { jobSearch, onRoute } from './job-list';
@@ -212,7 +213,11 @@ export class ImportJobsService {
     if (!job) {
       throw new NotFoundException('Import job not found');
     }
-    return this.present(job);
+    // Staff only: the portal has its own view of a job and never shows this.
+    return {
+      ...this.present(job),
+      readiness: jobReadiness(job.route && toWorkflow(job.route), job),
+    };
   }
 
   async create(user: AuthUser, dto: CreateImportJobDto) {

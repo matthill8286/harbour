@@ -557,6 +557,10 @@ model RouteStage {
   customerName    String
   /// Off: the customer sees it as part of the next visible stage.
   customerVisible Boolean @default(true)
+  /// Document types a job must hold before it moves into this stage.
+  requiredDocuments DocumentType[] @default([])
+  /// Job and vehicle details a job must have before it moves into this stage.
+  requiredFields    String[]       @default([])
   sortOrder       Int
 
   statuses RouteStatus[]

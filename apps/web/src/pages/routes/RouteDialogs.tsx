@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { Alert, Button, Dialog, Icon, RadioGroup, Select, Switch, Text, TextInput } from '@atomic-ui/ui-react';
-import type { WorkflowStageDef } from '@vip/shared';
+import { Alert, Button, Checkbox, Dialog, Icon, RadioGroup, Select, Switch, Text, TextInput } from '@atomic-ui/ui-react';
+import { DOCUMENT_TYPES, READINESS_DOCUMENT_LABELS, READINESS_FIELDS, READINESS_FIELD_LABELS, type WorkflowStageDef } from '@vip/shared';
 import { COUNTRY_CODES, countryName } from '../job/countries';
 import { jobsInStage, routeApi, routeLabel, routeName, stagesWord, statusesWord, useRouteChange, type RouteSummary, type StageInput } from './routes';
 import { useReorder } from './useReorder';
 
 const COUNTRY_OPTIONS = COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code) }));
 const failure = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
+
+/** `OTHER` says nothing about a document, so a stage cannot require it. */
+const REQUIRABLE_DOCUMENTS = DOCUMENT_TYPES.filter((type) => type !== 'OTHER');
+const toggled = (list: string[], value: string, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((item) => item !== value));
 
 type Draft = { key: number; code?: string; label: string };
 let nextKey = 0;
@@ -20,6 +24,8 @@ export function StageDialog({ route, stage, onClose }: { route: RouteSummary; st
     customerVisible: stage?.customerVisible ?? true,
   });
   const [statuses, setStatuses] = useState<Draft[]>(() => (stage ? stage.statuses.map(draft) : [draft({ label: '' })]));
+  const [requiredDocuments, setRequiredDocuments] = useState<string[]>(() => [...(stage?.requiredDocuments ?? [])]);
+  const [requiredFields, setRequiredFields] = useState<string[]>(() => [...(stage?.requiredFields ?? [])]);
   const [tried, setTried] = useState(false);
   const save = useRouteChange((body: StageInput) => routeApi.saveStage(route.id, stage?.id ?? null, body), onClose);
   const reorder = useReorder(statuses, (s) => s.label || 'this status', setStatuses);
@@ -40,6 +46,8 @@ export function StageDialog({ route, stage, onClose }: { route: RouteSummary; st
             name: form.name.trim(),
             customerName: (form.customerName || form.name).trim(),
             customerVisible: form.customerVisible,
+            requiredDocuments,
+            requiredFields,
             statuses: named.map(({ code, label }) => ({ ...(code ? { code } : {}), label: label.trim() })),
           });
         }}
@@ -113,6 +121,33 @@ export function StageDialog({ route, stage, onClose }: { route: RouteSummary; st
           <Button variant="subtle" size="sm" iconBefore="plus" onClick={() => setStatuses((list) => [...list, draft({ label: '' })])}>
             Add status
           </Button>
+        </fieldset>
+
+        <fieldset className="routes-requirements">
+          <legend>Needed before a job moves into this stage</legend>
+          <Text size="sm" tone="muted">
+            A job that lacks any of these shows as not ready on its page and on the Board. It can still be moved. Customers never see this list.
+          </Text>
+          <div className="routes-requirement-grid">
+            {REQUIRABLE_DOCUMENTS.map((type) => (
+              <Checkbox
+                key={type}
+                label={READINESS_DOCUMENT_LABELS[type]}
+                checked={requiredDocuments.includes(type)}
+                onChange={(event) => setRequiredDocuments((list) => toggled(list, type, Boolean(event.detail.value)))}
+              />
+            ))}
+          </div>
+          <div className="routes-requirement-grid">
+            {READINESS_FIELDS.map((field) => (
+              <Checkbox
+                key={field}
+                label={READINESS_FIELD_LABELS[field]}
+                checked={requiredFields.includes(field)}
+                onChange={(event) => setRequiredFields((list) => toggled(list, field, Boolean(event.detail.value)))}
+              />
+            ))}
+          </div>
         </fieldset>
 
         {save.isError ? (

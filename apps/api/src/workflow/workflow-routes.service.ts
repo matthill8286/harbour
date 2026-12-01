@@ -6,7 +6,7 @@ import {
   NotFoundException,
   OnApplicationBootstrap,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type DocumentType } from '@prisma/client';
 import {
   newStatusCode,
   routeProblem,
@@ -52,11 +52,32 @@ export function toWorkflow(route: RouteRow): RouteWorkflow {
       name: stage.name,
       customerName: stage.customerName,
       customerVisible: stage.customerVisible,
+      requiredDocuments: [...(stage.requiredDocuments ?? [])],
+      requiredFields: [...(stage.requiredFields ?? [])],
       statuses: stage.statuses.map((status) => ({
         code: status.code,
         label: status.label,
       })),
     })),
+  };
+}
+
+/** A stage's requirements, without repeats. One that was not sent is left as it is. */
+function requirements(stage: {
+  requiredDocuments?: readonly string[];
+  requiredFields?: readonly string[];
+}) {
+  return {
+    ...(stage.requiredDocuments
+      ? {
+          requiredDocuments: [
+            ...new Set(stage.requiredDocuments),
+          ] as DocumentType[],
+        }
+      : {}),
+    ...(stage.requiredFields
+      ? { requiredFields: [...new Set(stage.requiredFields)] }
+      : {}),
   };
 }
 
@@ -244,6 +265,8 @@ export class WorkflowRoutesService implements OnApplicationBootstrap {
           name: stage.name,
           customerName: stage.customerName,
           customerVisible: stage.customerVisible,
+          requiredDocuments: stage.requiredDocuments,
+          requiredFields: stage.requiredFields,
           statuses: stage.statuses.map((s) => ({
             code: s.code,
             label: s.label,
@@ -391,6 +414,7 @@ export class WorkflowRoutesService implements OnApplicationBootstrap {
             name: dto.name.trim(),
             customerName: (dto.customerName ?? dto.name).trim(),
             customerVisible: dto.customerVisible,
+            ...requirements(dto),
           },
         });
         if (removed.length) {
@@ -610,6 +634,8 @@ export class WorkflowRoutesService implements OnApplicationBootstrap {
       name: string;
       customerName?: string;
       customerVisible: boolean;
+      requiredDocuments?: readonly string[];
+      requiredFields?: readonly string[];
       statuses: Array<{ code: string; label: string }>;
     },
   ) {
@@ -619,6 +645,7 @@ export class WorkflowRoutesService implements OnApplicationBootstrap {
         name: stage.name.trim(),
         customerName: (stage.customerName ?? stage.name).trim(),
         customerVisible: stage.customerVisible,
+        ...requirements(stage),
         sortOrder,
         statuses: {
           create: stage.statuses.map((status, index) => ({

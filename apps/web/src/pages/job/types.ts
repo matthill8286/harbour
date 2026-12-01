@@ -1,3 +1,4 @@
+import type { StageReadiness } from '@vip/shared';
 import type { RouteWorkflow, TaskPriority } from '@vip/shared';
 
 /** A job as `/import-jobs/:id` returns it. */
@@ -15,6 +16,8 @@ export type JobDetail = {
   expectedDeliveryDate: string | null;
   totals: { totalCost: number; totalCharge: number; margin: number };
   customer: { id: string; firstName: string; lastName: string; email: string | null; phone: string | null };
+  /** Whether the job has what its next stage requires. Staff only. */
+  readiness?: StageReadiness;
   vehicle: {
     make: string | null;
     model: string | null;

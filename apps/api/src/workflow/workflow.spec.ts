@@ -84,6 +84,8 @@ describe('route workflow rules', () => {
             name: 'Japan',
             customerName: 'Japan',
             customerVisible: true,
+            requiredDocuments: [],
+            requiredFields: [],
             statuses: [],
           },
         ],
