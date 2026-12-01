@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsOptional,
   IsString,
   Length,
@@ -11,7 +12,11 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { DOCUMENT_TYPES, READINESS_FIELDS } from '@vip/shared';
 import { IfSent, IsCountryCode } from '../../common/validators';
+
+/** `OTHER` says nothing about a document, so a stage cannot require it. */
+const REQUIRABLE_DOCUMENTS = DOCUMENT_TYPES.filter((type) => type !== 'OTHER');
 
 export class CreateRouteDto {
   @IsString()
@@ -96,6 +101,20 @@ export class SaveStageDto {
 
   @IsBoolean()
   customerVisible!: boolean;
+
+  /** Document types a job must hold before it moves into this stage. Left out, they stay as they are. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(REQUIRABLE_DOCUMENTS.length)
+  @IsIn(REQUIRABLE_DOCUMENTS, { each: true })
+  requiredDocuments?: string[];
+
+  /** Details a job must have before it moves into this stage. Left out, they stay as they are. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(READINESS_FIELDS.length)
+  @IsIn(READINESS_FIELDS, { each: true })
+  requiredFields?: string[];
 
   @IsArray()
   @ArrayMinSize(1)

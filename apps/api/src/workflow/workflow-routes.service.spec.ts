@@ -125,6 +125,38 @@ describe('editing a route', () => {
     expect(tx.routeStatus.deleteMany).not.toHaveBeenCalled();
   });
 
+  it('saves what a stage requires, without repeats, and leaves it alone when not sent', async () => {
+    const { service, tx } = setup();
+    const statuses = [
+      { code: 'BOOKED', label: 'Booked' },
+      { code: 'AT_PORT', label: 'At the port' },
+    ];
+    await service.saveStage(owner, 'route-1', 'stage-japan', {
+      name: 'Japan',
+      customerVisible: true,
+      requiredDocuments: ['V5C', 'CUSTOMS', 'V5C'],
+      requiredFields: ['vin'],
+      statuses,
+    });
+    expect(tx.routeStage.update).toHaveBeenLastCalledWith({
+      where: { id: 'stage-japan' },
+      data: expect.objectContaining({
+        requiredDocuments: ['V5C', 'CUSTOMS'],
+        requiredFields: ['vin'],
+      }),
+    });
+    await service.saveStage(owner, 'route-1', 'stage-japan', {
+      name: 'Japan',
+      customerVisible: true,
+      statuses,
+    });
+    const [last] = tx.routeStage.update.mock.calls.at(-1) as [
+      { data: Record<string, unknown> },
+    ];
+    expect(last.data).not.toHaveProperty('requiredDocuments');
+    expect(last.data).not.toHaveProperty('requiredFields');
+  });
+
   it('gives a new status its own code', async () => {
     const { service, tx } = setup();
     await service.saveStage(owner, 'route-1', 'stage-japan', {

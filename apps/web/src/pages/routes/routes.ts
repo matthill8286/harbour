@@ -38,6 +38,9 @@ export type StageInput = {
   name: string;
   customerName: string;
   customerVisible: boolean;
+  /** Left out, the stage keeps the requirements it has. */
+  requiredDocuments?: string[];
+  requiredFields?: string[];
   statuses: Array<{ code?: string; label: string }>;
 };
 

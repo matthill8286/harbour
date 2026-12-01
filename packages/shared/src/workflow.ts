@@ -28,6 +28,10 @@ export type WorkflowStageDef = {
   customerName: string;
   /** Off: the customer sees it as part of the next visible stage. */
   customerVisible: boolean;
+  /** Document types a job must hold before it moves into this stage. */
+  requiredDocuments: string[];
+  /** Job and vehicle details a job must have before it moves into this stage. */
+  requiredFields: string[];
   statuses: WorkflowStatusDef[];
 };
 
@@ -238,6 +242,8 @@ export const UK_CYPRUS_ROUTE_SEED = {
       name: 'UK',
       customerName: 'UK',
       customerVisible: true,
+      requiredDocuments: [],
+      requiredFields: [],
       statuses: [
         { code: 'NEW', label: 'New' },
         { code: 'CONFIRMED', label: 'Confirmed' },
@@ -250,6 +256,8 @@ export const UK_CYPRUS_ROUTE_SEED = {
       name: 'Registration',
       customerName: 'Registration',
       customerVisible: true,
+      requiredDocuments: ['V5C', 'PURCHASE_INVOICE'],
+      requiredFields: ['vin', 'ukRegistration', 'make', 'model'],
       statuses: [
         {
           code: 'ARRIVED_REGISTRATION_COUNTRY',
@@ -263,6 +271,8 @@ export const UK_CYPRUS_ROUTE_SEED = {
       name: 'Greece',
       customerName: 'Greece',
       customerVisible: true,
+      requiredDocuments: ['REGISTRATION'],
+      requiredFields: ['registrationCountry'],
       statuses: [
         { code: 'IN_TRANSIT_TO_GREECE', label: 'In transit to Greece' },
         { code: 'AT_GREECE', label: 'At Greece' },
@@ -272,12 +282,16 @@ export const UK_CYPRUS_ROUTE_SEED = {
       name: 'Shipping',
       customerName: 'Shipping',
       customerVisible: false,
+      requiredDocuments: ['TRANSPORT'],
+      requiredFields: [],
       statuses: [{ code: 'SHIPPING_TO_CYPRUS', label: 'Shipping to Cyprus' }],
     },
     {
       name: 'Cyprus',
       customerName: 'Cyprus',
       customerVisible: true,
+      requiredDocuments: ['CUSTOMS'],
+      requiredFields: ['expectedDeliveryDate'],
       statuses: [
         { code: 'ARRIVED_CYPRUS', label: 'Arrived in Cyprus' },
         {

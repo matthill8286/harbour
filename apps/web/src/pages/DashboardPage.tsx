@@ -40,6 +40,14 @@ type Dashboard = {
     importJob: { id: string; reference: string };
   }[];
   overdueTaskCount: number;
+  notReadyJobCount: number;
+  notReadyJobs: {
+    id: string;
+    reference: string;
+    expectedDeliveryDate: string | null;
+    nextStage: { id: string; name: string } | null;
+    missing: { kind: string; key: string; label: string }[];
+  }[];
   upcomingDeliveryCount: number;
   opsAlertCount: number;
   upcomingDeliveries: {
@@ -225,6 +233,35 @@ export function DashboardPage() {
                 </div>
               )}
             </Card>
+
+            {data.notReadyJobCount > 0 ? (
+              <Card className="board-card">
+                <div className="board-card-head">
+                  <Heading level={2} size="md">
+                    Not ready to move
+                  </Heading>
+                  <Badge tone="danger">{`${data.notReadyJobCount} ${data.notReadyJobCount === 1 ? 'job' : 'jobs'}`}</Badge>
+                </div>
+                <div role="list">
+                  {data.notReadyJobs.map((job) => (
+                    <Row
+                      key={job.id}
+                      role="listitem"
+                      heading={`${job.reference} needs ${job.missing.map((item) => item.label).join(', ')}`}
+                      meta={[
+                        job.nextStage ? `Before ${job.nextStage.name}` : null,
+                        job.expectedDeliveryDate ? `Delivery ${formatDate(job.expectedDeliveryDate)}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      href={`/jobs/${job.id}?tab=overview`}
+                    >
+                      <span slot="start" className="board-dot" aria-hidden="true" />
+                    </Row>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
 
             <Card className="board-card">
               <div className="board-card-head">
