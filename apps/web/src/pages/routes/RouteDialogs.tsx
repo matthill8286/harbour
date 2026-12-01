@@ -24,8 +24,8 @@ export function StageDialog({ route, stage, onClose }: { route: RouteSummary; st
     customerVisible: stage?.customerVisible ?? true,
   });
   const [statuses, setStatuses] = useState<Draft[]>(() => (stage ? stage.statuses.map(draft) : [draft({ label: '' })]));
-  const [requiredDocuments, setRequiredDocuments] = useState<string[]>(stage?.requiredDocuments ?? []);
-  const [requiredFields, setRequiredFields] = useState<string[]>(stage?.requiredFields ?? []);
+  const [requiredDocuments, setRequiredDocuments] = useState<string[]>(() => [...(stage?.requiredDocuments ?? [])]);
+  const [requiredFields, setRequiredFields] = useState<string[]>(() => [...(stage?.requiredFields ?? [])]);
   const [tried, setTried] = useState(false);
   const save = useRouteChange((body: StageInput) => routeApi.saveStage(route.id, stage?.id ?? null, body), onClose);
   const reorder = useReorder(statuses, (s) => s.label || 'this status', setStatuses);

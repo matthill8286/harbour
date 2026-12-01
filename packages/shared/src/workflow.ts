@@ -29,9 +29,9 @@ export type WorkflowStageDef = {
   /** Off: the customer sees it as part of the next visible stage. */
   customerVisible: boolean;
   /** Document types a job must hold before it moves into this stage. */
-  requiredDocuments: string[];
+  requiredDocuments: readonly string[];
   /** Job and vehicle details a job must have before it moves into this stage. */
-  requiredFields: string[];
+  requiredFields: readonly string[];
   statuses: WorkflowStatusDef[];
 };
 
