@@ -4,6 +4,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { backgroundJobsEnabled } from '../common/background-jobs';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { TERMINAL_STATUSES } from '@vip/shared';
@@ -41,7 +42,7 @@ export class GpsRetentionService
 
   onApplicationBootstrap() {
     this.logger.log(`GPS points are kept for ${this.days} days`);
-    this.schedule(FIRST_RUN_MS);
+    if (backgroundJobsEnabled()) this.schedule(FIRST_RUN_MS);
   }
 
   onModuleDestroy() {

@@ -4,6 +4,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { backgroundJobsEnabled } from '../common/background-jobs';
 import type { AuthUser } from '../auth/auth.types';
 import { UpdateDraftsService } from '../import-jobs/update-drafts.service';
 import { NotificationsService } from '../integrations/notifications.service';
@@ -42,7 +43,7 @@ export class BriefingService
   ) {}
 
   onApplicationBootstrap() {
-    this.schedule(FIRST_RUN_MS);
+    if (backgroundJobsEnabled()) this.schedule(FIRST_RUN_MS);
   }
 
   onModuleDestroy() {
