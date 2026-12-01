@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -621,7 +622,38 @@ async function main() {
     },
   });
 
+  // The demo's public tracking link, for outreach emails. Kept when the seed runs again.
+  const demoJob = await prisma.importJob.findUnique({
+    where: {
+      organisationId_reference: {
+        organisationId: organisation.id,
+        reference: 'CY-2026-00421',
+      },
+    },
+    select: { id: true },
+  });
+  const demoLink = demoJob
+    ? await prisma.jobShareLink.upsert({
+        where: { importJobId: demoJob.id },
+        update: {},
+        create: {
+          organisationId: organisation.id,
+          importJobId: demoJob.id,
+          token: randomBytes(24).toString('base64url'),
+        },
+      })
+    : null;
+
   console.log('Seed complete.');
+  if (demoLink) {
+    const origin = (process.env.WEB_ORIGIN ?? 'http://localhost:5173').replace(
+      /\/$/,
+      '',
+    );
+    console.log(
+      `  Public tracking link for CY-2026-00421: ${origin}/track/${demoLink.token}`,
+    );
+  }
   console.log('  Founding tenant: Demo Imports Ltd');
   console.log('  Admin:    admin@demo-imports.local');
   console.log('  Staff:    staff@demo-imports.local');

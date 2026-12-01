@@ -158,6 +158,42 @@ export class TrackingService {
     };
   }
 
+  /**
+   * What a public tracking page may show of a job: a coarse position and trail,
+   * the corridor ahead and whether the unit is reporting. Positions are rounded
+   * to two decimal places, about a kilometre, so the page never shows where the
+   * vehicle stands to the street. Nothing names the customer or the tracker.
+   */
+  async forPublic(organisationId: string, jobId: string) {
+    const job = await this.prisma.importJob.findFirst({
+      where: { id: jobId, organisationId },
+      include: { ...trackingJobInclude, locationEvents: latestTrail(300) },
+    });
+    if (!job) throw new NotFoundException('Import job not found');
+    const tracking = this.toVehicleTracking(job, false);
+    const round = (value: number) => Math.round(value * 100) / 100;
+    const coarse = (point: { latitude: number; longitude: number }) => ({
+      latitude: round(point.latitude),
+      longitude: round(point.longitude),
+    });
+    const at = (point: {
+      latitude: number;
+      longitude: number;
+      recordedAt: string;
+    }) => ({
+      ...coarse(point),
+      recordedAt: point.recordedAt,
+    });
+    return {
+      map: this.maps.getConfig(),
+      current: tracking.current ? at(tracking.current) : null,
+      trail: tracking.trail.map(at),
+      // The corridor ahead can start at the vehicle's own position, so it is rounded too.
+      plannedRoute: tracking.plannedRoute.map(coarse),
+      live: tracking.signal?.state === 'LIVE',
+    };
+  }
+
   async forJob(user: AuthUser, jobId: string, customerView = false) {
     if (customerView && user.customerId == null) {
       throw new ForbiddenException(

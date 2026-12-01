@@ -10,6 +10,7 @@ import { AddLegDialog, CancelJobDialog, TaskDialog, type TaskDraft } from './dia
 import { countryName } from './countries';
 import { closedAt } from './history';
 import { useJobStatus } from './useJobStatus';
+import { ShareLinkCard } from './ShareLinkCard';
 import type { JobDetail } from './types';
 import './OverviewTab.css';
 
@@ -172,6 +173,8 @@ export function OverviewTab({ job, onTab }: { job: JobDetail; onTab: (tab: strin
             )}
           </Card>
         ) : null}
+
+        <ShareLinkCard jobId={job.id} editable={editable} />
 
         <Card className="job-card">
           <div className="job-card-head">

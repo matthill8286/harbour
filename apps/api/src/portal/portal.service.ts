@@ -91,6 +91,14 @@ export class PortalService {
     };
   }
 
+  private async onTrial(organisationId: string) {
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { organisationId },
+      select: { status: true },
+    });
+    return subscription?.status === 'TRIAL';
+  }
+
   /** Each route a set of jobs follows, loaded once. */
   private async routesFor(
     organisationId: string,
@@ -164,6 +172,8 @@ export class PortalService {
       ...portalJob,
       ...this.view(route, job.status),
       predictedDelivery: await this.predictedDelivery(user, job, route),
+      // Trial workspaces carry a small line about Harbour, as agreed on 1 December 2026.
+      trackedWithHarbour: await this.onTrial(user.organisationId),
       statusHistory: portalJob.statusHistory.map((entry) => ({
         ...entry,
         label: customerStatusLabel(route, entry.toStatus),

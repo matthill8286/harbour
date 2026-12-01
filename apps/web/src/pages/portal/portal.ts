@@ -33,6 +33,8 @@ export type PortalJob = Omit<PortalVehicle, 'coverPhotoId' | 'photoCount' | 'doc
   originCountry: string;
   /** Sent only when the business has chosen to show its customers a predicted date. */
   predictedDelivery?: { date: string; earliest: string; latest: string; estimate: boolean } | null;
+  /** True for a workspace on trial, which shows a small line about Harbour. */
+  trackedWithHarbour?: boolean;
   journeys: PortalLeg[];
   notes: { id: string; body: string; createdAt: string }[];
   documents: PortalDocument[];

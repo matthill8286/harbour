@@ -293,3 +293,10 @@
   margin: var(--impakt-space-2) 0 0;
   padding-left: var(--impakt-space-5);
 }
+
+/* The public tracking link, which wraps rather than widening the card. */
+.job-share-url {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: var(--impakt-space-2) 0;
+}
