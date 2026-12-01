@@ -21,6 +21,7 @@ import { EmailTransport } from '../integrations/email-transport';
 import type { AuthUser } from '../auth/auth.types';
 import { presentOrganisation } from './organisation.view';
 import { withPrediction } from './portal-settings';
+import { withNotificationSettings } from './notification-settings';
 import { UpdateOrganisationDto } from './dto/organisation.dto';
 import { InviteStaffDto, UpdateMemberDto } from './dto/member.dto';
 import { createInviteToken, inviteExpiresAt } from '../auth/invite-token';
@@ -131,6 +132,29 @@ export class OrganisationsService {
             organisationId: user.organisationId,
             customerPortalSettings,
           },
+        });
+      }
+      if (
+        dto.briefingEnabled !== undefined ||
+        dto.briefingHour !== undefined ||
+        dto.autoSendStatuses !== undefined
+      ) {
+        const settings = await tx.organisationSettings.findUnique({
+          where: { organisationId: user.organisationId },
+          select: { notificationSettings: true },
+        });
+        const notificationSettings = withNotificationSettings(
+          settings?.notificationSettings,
+          {
+            briefingEnabled: dto.briefingEnabled,
+            briefingHour: dto.briefingHour,
+            autoSendStatuses: dto.autoSendStatuses,
+          },
+        ) as Prisma.InputJsonObject;
+        await tx.organisationSettings.upsert({
+          where: { organisationId: user.organisationId },
+          update: { notificationSettings },
+          create: { organisationId: user.organisationId, notificationSettings },
         });
       }
       return tx.organisation.update({

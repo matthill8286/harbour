@@ -40,6 +40,8 @@ type Dashboard = {
     importJob: { id: string; reference: string };
   }[];
   overdueTaskCount: number;
+  updatesToSendCount: number;
+  updatesToSend: { id: string; reason: 'STATUS_CHANGE' | 'PREDICTED_LATE'; createdAt: string; importJob: { id: string; reference: string } }[];
   lateJobCount: number;
   lateJobs: {
     id: string;
@@ -243,6 +245,30 @@ export function DashboardPage() {
                 </div>
               )}
             </Card>
+
+            {data.updatesToSendCount > 0 ? (
+              <Card className="board-card">
+                <div className="board-card-head">
+                  <Heading level={2} size="md">
+                    Updates to send
+                  </Heading>
+                  <Badge tone="solid">{`${data.updatesToSendCount} drafted`}</Badge>
+                </div>
+                <div role="list">
+                  {data.updatesToSend.map((draft) => (
+                    <Row
+                      key={draft.id}
+                      role="listitem"
+                      heading={`${draft.importJob.reference}: a customer update is ready to send`}
+                      meta={`${draft.reason === 'PREDICTED_LATE' ? 'Predicted late' : 'Changed status'} · drafted ${formatDate(draft.createdAt)}`}
+                      href={`/jobs/${draft.importJob.id}?tab=notes`}
+                    >
+                      <span slot="start" className="board-dot" aria-hidden="true" />
+                    </Row>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
 
             {data.lateJobCount > 0 ? (
               <Card className="board-card">

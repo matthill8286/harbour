@@ -170,6 +170,7 @@ model Organisation {
   journeys         Journey[]
   documents        Document[]
   documentReadings DocumentReading[]
+  updateDrafts     CustomerUpdateDraft[]
   photos           Photo[]
   tasks            Task[]
   costs            Cost[]
@@ -200,6 +201,8 @@ model OrganisationSettings {
   /// account. Only its SHA-256 hash is stored. Null means it has none.
   gpsWebhookSecretHash    String?
   gpsWebhookSecretSetAt   DateTime?
+  /// The workspace's local date, as YYYY-MM-DD, of its last morning briefing run.
+  lastBriefingOn          String?
   updatedAt               DateTime     @updatedAt
 }
 
@@ -386,6 +389,7 @@ model User {
   notes                Note[]
   documents            Document[]
   documentReadings     DocumentReading[] @relation("DocumentReadingReadBy")
+  updateDraftsDecided  CustomerUpdateDraft[] @relation("UpdateDraftDecidedBy")
   photos               Photo[]
   statusChanges        JobStatusHistory[]
   auditLogs            AuditLog[]
@@ -622,6 +626,7 @@ model ImportJob {
   statusHistory      JobStatusHistory[]
   journeys           Journey[]
   documents          Document[]
+  updateDrafts       CustomerUpdateDraft[]
   photos             Photo[]
   tasks              Task[]
   costs              Cost[]
@@ -856,6 +861,41 @@ model DocumentReading {
   appliedAt      DateTime?
 
   @@index([organisationId])
+}
+
+enum UpdateDraftReason {
+  STATUS_CHANGE
+  PREDICTED_LATE
+}
+
+enum UpdateDraftState {
+  PENDING
+  SENT
+  DISMISSED
+}
+
+/// A customer update that Harbour drafted by itself. It reaches the customer
+/// only when staff send it, or when an Admin chose that its status sends alone.
+model CustomerUpdateDraft {
+  id             String            @id @default(cuid())
+  organisationId String
+  organisation   Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  importJobId    String
+  importJob      ImportJob         @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+  reason         UpdateDraftReason
+  state          UpdateDraftState  @default(PENDING)
+  body           String
+  /// `log` when written from the template, or the model provider's name.
+  source         String
+  /// One draft for each event on a job: a status reached, or a delivery date missed.
+  dedupeKey      String
+  createdAt      DateTime          @default(now())
+  decidedAt      DateTime?
+  decidedById    String?
+  decidedBy      User?             @relation("UpdateDraftDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([importJobId, dedupeKey])
+  @@index([organisationId, state])
 }
 
 model Photo {

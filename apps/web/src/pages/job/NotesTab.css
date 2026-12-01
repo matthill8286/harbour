@@ -94,3 +94,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A customer update Harbour drafted, with its two buttons. */
+.job-notes-drafted {
+  display: grid;
+  gap: var(--impakt-space-2);
+  margin-top: var(--impakt-space-3);
+}

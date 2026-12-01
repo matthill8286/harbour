@@ -222,3 +222,78 @@ export function composeClosureEmail(
     ),
   };
 }
+
+export type BriefingEmail = {
+  brandName: string;
+  boardUrl: string;
+  /** Builds the address of a job's page. */
+  jobUrl: (jobId: string) => string;
+  sections: Array<{
+    heading: string;
+    /** How many there are in all, when the list is cut short. */
+    total: number;
+    items: Array<{
+      jobId: string;
+      reference: string;
+      problem: string;
+      next: string;
+    }>;
+  }>;
+  /** Short lines for things that are counted and not listed. */
+  notes: string[];
+};
+
+/** The morning briefing for a workspace's team: what needs someone today. */
+export function composeBriefingEmail(briefing: BriefingEmail): Email {
+  const sections = briefing.sections.filter((section) => section.total > 0);
+  const count = sections.reduce((sum, section) => sum + section.total, 0);
+  const subject =
+    count > 0
+      ? `${count} ${count === 1 ? 'job needs' : 'jobs need'} attention today`
+      : 'Your Harbour briefing for today';
+  const more = (section: (typeof sections)[number]) =>
+    section.total > section.items.length
+      ? `And ${section.total - section.items.length} more on the Board.`
+      : '';
+  const text = [
+    'Good morning,',
+    '',
+    ...sections.flatMap((section) => [
+      `${section.heading} (${section.total})`,
+      ...section.items.map(
+        (item) => `- ${item.reference}: ${item.problem} Next: ${item.next}`,
+      ),
+      ...(more(section) ? [more(section)] : []),
+      '',
+    ]),
+    ...briefing.notes,
+    ...(briefing.notes.length ? [''] : []),
+    'Open the Board:',
+    briefing.boardUrl,
+  ].join('\n');
+  const html = wrapHtml(
+    briefing.brandName,
+    subject,
+    `
+      <p>Good morning,</p>
+      ${sections
+        .map(
+          (section) => `
+        <h2 style="font-size:16px;margin:24px 0 8px">${escapeHtml(section.heading)} (${section.total})</h2>
+        <ul style="padding-left:20px;margin:0">
+          ${section.items
+            .map(
+              (item) =>
+                `<li style="margin-bottom:8px"><a href="${escapeHtml(briefing.jobUrl(item.jobId))}">${escapeHtml(item.reference)}</a>: ${escapeHtml(item.problem)} <strong>Next:</strong> ${escapeHtml(item.next)}</li>`,
+            )
+            .join('')}
+        </ul>
+        ${more(section) ? `<p style="color:#666;font-size:14px">${escapeHtml(more(section))}</p>` : ''}`,
+        )
+        .join('')}
+      ${briefing.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join('')}
+      <p><a href="${escapeHtml(briefing.boardUrl)}">Open the Board</a></p>
+    `,
+  );
+  return { subject, text, html };
+}

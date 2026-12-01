@@ -29,6 +29,7 @@ import {
 } from '../workflow/workflow-routes.service';
 import { AiAssistService } from '../tenancy/ai-assist.service';
 import { jobReadiness } from './job-readiness';
+import { UpdateDraftsService } from './update-drafts.service';
 import { PredictionService } from '../workflow/prediction.service';
 import {
   DEFAULT_NEAR_DESTINATION_METERS,
@@ -136,6 +137,7 @@ export class ImportJobsService {
     private readonly workflows: WorkflowRoutesService,
     private readonly ai: AiAssistService,
     @Optional() private readonly predictions?: PredictionService,
+    @Optional() private readonly drafts?: UpdateDraftsService,
   ) {}
 
   /**
@@ -621,6 +623,8 @@ export class ImportJobsService {
       message: `Your vehicle is now: ${statusLabel(route, to)}`,
     });
     await this.tracking.alignToStatus(id, user.organisationId, to as JobStatus);
+    // Drafted in the background: the move is saved, and nobody waits for the wording.
+    void this.drafts?.afterStatusChange(user, id, to);
     return this.get(user, id);
   }
 

@@ -1,5 +1,10 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
+  IsInt,
+  Max,
+  Min,
   IsOptional,
   IsString,
   MaxLength,
@@ -45,4 +50,24 @@ export class UpdateOrganisationDto {
   @IfSent()
   @IsBoolean()
   portalShowsPredictedDelivery?: boolean;
+
+  /** Whether staff get the morning briefing email. */
+  @IfSent()
+  @IsBoolean()
+  briefingEnabled?: boolean;
+
+  /** The hour, in the workspace's timezone, the briefing is sent from. */
+  @IfSent()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  briefingHour?: number;
+
+  /** Status codes whose drafted customer update is sent without waiting for staff. */
+  @IfSent()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  autoSendStatuses?: string[];
 }

@@ -8,6 +8,8 @@ import {
 import { EmailTransport } from './email-transport';
 import { EmailRetryQueue } from './email-retry-queue';
 import {
+  composeBriefingEmail,
+  type BriefingEmail,
   composeClosureEmail,
   composeLowBatteryEmail,
   type ClosureEmailKind,
@@ -151,6 +153,56 @@ export class NotificationsService implements OnApplicationShutdown {
         stillAllowed: this.whileActive(input.organisationId),
       });
     }
+  }
+
+  /**
+   * Emails the morning briefing to each of the workspace's active Admins and
+   * Staff, and says how many it reached. It counts as one email towards the
+   * workspace's daily limit, and throws when that limit is reached.
+   */
+  async sendBriefing(
+    organisationId: string,
+    briefing: Omit<BriefingEmail, 'brandName' | 'boardUrl' | 'jobUrl'>,
+  ): Promise<number> {
+    const organisation = await this.prisma.organisation.findUnique({
+      where: { id: organisationId },
+      select: {
+        name: true,
+        settings: { select: { brandName: true } },
+        memberships: {
+          where: { status: 'ACTIVE', role: { in: ['ADMIN', 'STAFF'] } },
+          select: { user: { select: { email: true } } },
+        },
+      },
+    });
+    if (!organisation || organisation.memberships.length === 0) return 0;
+    if (
+      !this.limiter.take(
+        `workspace-notifications:${organisationId}`,
+        WORKSPACE_DAILY_NOTIFICATIONS,
+        DAY_MS,
+      )
+    ) {
+      throw new Error('This workspace has reached its daily email limit');
+    }
+    const origin = this.webOrigin();
+    const email = composeBriefingEmail({
+      ...briefing,
+      brandName: organisation.settings?.brandName?.trim() || organisation.name,
+      boardUrl: `${origin}/`,
+      jobUrl: (jobId) => `${origin}/jobs/${jobId}?tab=overview`,
+    });
+    let reached = 0;
+    for (const member of organisation.memberships) {
+      await this.email.deliver({
+        to: member.user.email,
+        ...email,
+        stillAllowed: this.whileActive(organisationId),
+      });
+      reached += 1;
+    }
+    this.logger.log(`BRIEFING organisation=${organisationId} to=${reached}`);
+    return reached;
   }
 
   /**
