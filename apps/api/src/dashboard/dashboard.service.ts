@@ -5,7 +5,7 @@ import { isTerminalStatus, TERMINAL_STATUSES } from '@vip/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowRoutesService } from '../workflow/workflow-routes.service';
 import type { AuthUser } from '../auth/auth.types';
-import { AiTransport } from '../integrations/ai-transport';
+import { AiAssistService } from '../tenancy/ai-assist.service';
 import { AlertPolish } from './alert-polish';
 import {
   enrichOpsAlertsHeuristic,
@@ -56,7 +56,7 @@ export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
-    private readonly ai: AiTransport,
+    private readonly ai: AiAssistService,
     private readonly workflows: WorkflowRoutesService,
   ) {}
 
@@ -290,7 +290,7 @@ export class DashboardService {
   }
 
   /**
-   * Heuristic triage always. OpenAI wording, when keyed, is fetched in the
+   * Heuristic triage always. The model's wording, when the workspace has AI assistance on, is fetched in the
    * background and shown from a later load. Staff-only.
    */
   private enrichOpsAlerts(
@@ -298,22 +298,22 @@ export class DashboardService {
     opsAlerts: Parameters<typeof enrichOpsAlertsHeuristic>[0],
   ): EnrichedOpsAlert[] {
     const enriched = enrichOpsAlertsHeuristic(opsAlerts);
-    if (enriched.length === 0 || this.ai.provider() !== 'openai') {
+    if (enriched.length === 0 || this.ai.provider() === 'log') {
       return enriched;
     }
     return this.polish.apply(organisationId, enriched, (wanted) =>
-      this.askForPolish(wanted),
+      this.askForPolish(organisationId, wanted),
     );
   }
 
-  private askForPolish(enriched: EnrichedOpsAlert[]) {
+  private askForPolish(organisationId: string, enriched: EnrichedOpsAlert[]) {
     return this.ai.completeJson<{
       summaries?: Array<{
         kind?: string;
         importJobId?: string;
         aiSummary?: string;
       }>;
-    }>({
+    }>(organisationId, {
       system:
         'You are Harbour ops assist writing short staff-only Board triage notes. Never draft customer emails. Each note: why it matters + one next step pointing staff to Tracking.',
       user: JSON.stringify({
@@ -329,6 +329,26 @@ export class DashboardService {
       }),
       schemaHint:
         '{ "summaries": Array<{ "kind": string, "importJobId": string, "aiSummary": string }> }',
+      schema: {
+        type: 'object',
+        properties: {
+          summaries: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string' },
+                importJobId: { type: 'string' },
+                aiSummary: { type: 'string' },
+              },
+              required: ['kind', 'importJobId', 'aiSummary'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['summaries'],
+        additionalProperties: false,
+      },
     });
   }
 }

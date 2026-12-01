@@ -49,6 +49,7 @@ enum BillingCycle {
 
 enum UsageMetric {
   IMPORT_JOBS
+  AI_CALLS
 }
 
 enum TaskStatus {

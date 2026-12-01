@@ -26,7 +26,7 @@ import {
   WorkflowRoutesService,
   type RouteRow,
 } from '../workflow/workflow-routes.service';
-import { AiTransport } from '../integrations/ai-transport';
+import { AiAssistService } from '../tenancy/ai-assist.service';
 import { jobReferencePrefix } from './job-reference';
 import { afterNewest, newestCursor, toPage } from '../common/pagination';
 import { jobSearch, onRoute } from './job-list';
@@ -125,7 +125,7 @@ export class ImportJobsService {
     private readonly usage: UsageService,
     private readonly routes: RouteTemplatesService,
     private readonly workflows: WorkflowRoutesService,
-    private readonly ai: AiTransport,
+    private readonly ai: AiAssistService,
   ) {}
 
   /**
@@ -405,7 +405,8 @@ export class ImportJobsService {
 
   /**
    * Staff-only corridor suggestion. Never auto-assigns — apply via PATCH.
-   * Offline heuristics always work; OpenAI optional when keyed.
+   * Offline heuristics always work. The model is asked only when the
+   * workspace has AI assistance on.
    */
   async recommendRoute(
     user: AuthUser,
@@ -463,7 +464,7 @@ export class ImportJobsService {
       recommendedTemplateId?: string;
       rationale?: string;
       confidence?: number;
-    }>({
+    }>(user.organisationId, {
       system:
         'You are Harbour ops assist. Recommend one UK→BG→GR corridor template for a vehicle import job. Use only the provided template ids. Staff will confirm before applying. Never invent GPS positions. Never draft customer emails.',
       user: JSON.stringify({
@@ -487,6 +488,16 @@ export class ImportJobsService {
       }),
       schemaHint:
         '{ "recommendedTemplateId": string, "rationale": string, "confidence": number }',
+      schema: {
+        type: 'object',
+        properties: {
+          recommendedTemplateId: { type: 'string' },
+          rationale: { type: 'string' },
+          confidence: { type: 'number' },
+        },
+        required: ['recommendedTemplateId', 'rationale', 'confidence'],
+        additionalProperties: false,
+      },
       logFallback: {
         recommendedTemplateId: heuristic.recommendedTemplateId,
         rationale: heuristic.rationale,
@@ -894,7 +905,7 @@ export class ImportJobsService {
       tone: dto.tone,
     });
 
-    const result = await this.ai.completeText({
+    const result = await this.ai.completeText(user.organisationId, {
       system:
         'You write short, professional customer updates for Harbour vehicle imports. Use only the facts provided. Never invent costs, margins, prices, IMEI, tracker ids, internal notes, or delivery promises you were not given. Do not mention internal ops tooling. Plain text only — no markdown headings.',
       user: JSON.stringify({

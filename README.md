@@ -244,9 +244,12 @@ Sign-up is open unless licences are checked (see Licences), and creates nothing 
 
 ## Harbour AI
 
-Staff-only helpers via `AiTransport` (`AI_PROVIDER=log|openai`). Never invents GPS, costs, margins, or IMEI; never auto-posts notes; never emails customers.
+Staff-only helpers via `AiTransport` (`AI_PROVIDER=log|anthropic|openai`). Never invents GPS, costs, margins, or IMEI; never auto-posts notes; never emails customers.
 
 - Default: `AI_PROVIDER=log` — offline heuristics / templates (no network). Corridor suggest, Board `aiSummary`, and Notes **Draft with AI** still work.
+- Recommended: `AI_PROVIDER=anthropic`, set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`, default `claude-opus-5-5`). This provider can also read a PDF or an image sent with a request.
+- Per workspace: every call goes through `AiAssistService`. It asks the model only when an Admin has turned on **AI assistance** on the Workspace page (the `AI_ASSIST` flag, off by default) and the workspace is under `AI_MONTHLY_CALL_CAP` calls this UTC month (default 500). Otherwise the feature uses its heuristic, as it does with `log`.
+- `apps/api/src/tenancy/ai-fields.spec.ts` lists the fields each feature sends. Change it when a request changes.
 - Optional: `AI_PROVIDER=openai`, set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`, default `gpt-4o-mini`) for model picks / polished copy. Invalid model ids fall back to heuristics.
 - UI: Tracking **Suggest corridor** → review → **Apply**; Board shows enriched ops alerts; Notes → intent → **Draft with AI** fills the body (staff must still **Add note**).
 

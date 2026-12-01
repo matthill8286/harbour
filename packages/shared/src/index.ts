@@ -78,6 +78,7 @@ export const FEATURE_FLAGS = [
   'SUPPLIER_PORTAL',
   'API_ACCESS',
   'WHITE_LABEL',
+  'AI_ASSIST',
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 
