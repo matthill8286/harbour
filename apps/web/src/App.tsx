@@ -9,6 +9,7 @@ import { lazyPage } from './components/lazyPage';
 import { pageTitle } from './lib/page-title';
 
 const LoginPage = lazyPage(() => import('./pages/LoginPage'), 'LoginPage');
+const PublicTrackPage = lazyPage(() => import('./pages/PublicTrackPage'), 'PublicTrackPage');
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'), 'DashboardPage');
 const JobsPage = lazyPage(() => import('./pages/JobsPage'), 'JobsPage');
 const JobNewPage = lazyPage(() => import('./pages/JobNewPage'), 'JobNewPage');
@@ -89,6 +90,7 @@ function AppRoutes() {
     <Routes>
       <Route element={<PublicFrame />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/track/:token" element={<PublicTrackPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/two-factor" element={<TwoFactorPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

@@ -1,5 +1,6 @@
 const TITLES: Array<[RegExp, string]> = [
   [/^\/login$/, 'Sign in'],
+  [/^\/track\//, 'Track a vehicle'],
   [/^\/invite\//, 'Your invitation'],
   [/^\/two-factor$/, 'Two-factor sign-in'],
   [/^\/forgot-password$/, 'Forgot your password'],

@@ -239,6 +239,12 @@ export function PortalJobPage() {
         </Card>
       </div>
 
+      {job.trackedWithHarbour ? (
+        <Text size="sm" tone="muted" className="public-track-credit">
+          Tracked with <a href="https://weareimpakt.com">Harbour</a>
+        </Text>
+      ) : null}
+
       {viewing !== null ? <PhotoViewer jobId={job.id} photos={job.photos} start={viewing} onClose={() => setViewing(null)} /> : null}
     </div>
   );

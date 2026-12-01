@@ -170,6 +170,7 @@ model Organisation {
   documents        Document[]
   documentReadings DocumentReading[]
   updateDrafts     CustomerUpdateDraft[]
+  shareLinks       JobShareLink[]
   photos           Photo[]
   tasks            Task[]
   costs            Cost[]
@@ -628,6 +629,7 @@ model ImportJob {
   journeys           Journey[]
   documents          Document[]
   updateDrafts       CustomerUpdateDraft[]
+  shareLink          JobShareLink?
   photos             Photo[]
   tasks              Task[]
   costs              Cost[]
@@ -897,6 +899,26 @@ model CustomerUpdateDraft {
 
   @@unique([importJobId, dedupeKey])
   @@index([organisationId, state])
+}
+
+/// A link anyone can open to follow one job, with no account. It shows the
+/// journey, the status and a coarse position only. One link per job; making it
+/// again gives a new token, and turning it off ends the old one.
+model JobShareLink {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  importJobId    String       @unique
+  importJob      ImportJob    @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+  /// The unguessable part of the link. It is a public address by design, so it is kept as it is.
+  token          String       @unique
+  /// Off: search engines are asked not to list the page.
+  allowIndexing  Boolean      @default(false)
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  revokedAt      DateTime?
+
+  @@index([organisationId])
 }
 
 model Photo {
