@@ -24,6 +24,8 @@ import {
 const STORY_DAY = Date.parse('2026-08-29T09:00:00Z');
 const STORY_SHIFT = Date.now() - STORY_DAY;
 const storyDate = (iso: string) => new Date(Date.parse(iso) + STORY_SHIFT);
+const deliveryNote = () =>
+  `Customer wants delivery before ${storyDate('2026-09-15').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.`;
 
 const prisma = new PrismaClient();
 
@@ -382,7 +384,7 @@ async function main() {
           organisationId: organisation.id,
           importJobId: job.id,
           authorId: admin.id,
-          body: 'Customer wants delivery before 15 September.',
+          body: deliveryNote(),
           visibility: 'INTERNAL',
         },
         {
@@ -843,6 +845,13 @@ async function refreshBmwStory(importJobId: string) {
   for (const [title, data] of tasks) {
     await prisma.task.updateMany({ where: { importJobId, title }, data });
   }
+  await prisma.note.updateMany({
+    where: {
+      importJobId,
+      body: { startsWith: 'Customer wants delivery before' },
+    },
+    data: { body: deliveryNote() },
+  });
 }
 
 async function seedJobTimeline(
