@@ -482,7 +482,8 @@ async function main() {
       data: {
         organisationId: organisation.id,
         serialNumber: 'TRK-001',
-        provider: 'generic',
+        // A demo tracker, which the API moves on a timer so the public link stays live.
+        provider: 'demo',
         status: 'ASSIGNED',
         batteryLevel: 82,
         lastSeenAt: new Date(),
@@ -514,6 +515,10 @@ async function main() {
       where: { importJobId: existingJob.id, removedAt: null },
     });
     if (assignment) {
+      await prisma.tracker.update({
+        where: { id: assignment.trackerId },
+        data: { provider: 'demo' },
+      });
       await seedJourneyTrail(
         organisation.id,
         existingJob.id,
