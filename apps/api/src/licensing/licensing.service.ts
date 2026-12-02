@@ -3,9 +3,12 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { planOfLicence } from '@vip/shared';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   licenceLimit,
   SET_UP_MESSAGES,
@@ -54,7 +57,10 @@ export class LicensingService {
   ) => fetch(url, init);
   now: () => number = () => Date.now();
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    @Optional() private readonly prisma?: PrismaService,
+  ) {
     const url = config.get<string>('ACCOUNT_INTERNAL_URL') || '';
     const token = config.get<string>('ACCOUNT_TOKEN') || '';
     if (Boolean(url) !== Boolean(token)) {
@@ -91,11 +97,45 @@ export class LicensingService {
         `/internal/licences?tenant=${encodeURIComponent(organisationId)}`,
       );
       this.cache.set(organisationId, { licence, at: now });
+      if (licence) await this.followPlan(organisationId, licence.plan);
       return licence;
     } catch {
       if (cached && now - cached.at < STALE_MS) return cached.licence;
       throw unavailable();
     }
+  }
+
+  /**
+   * Keeps the workspace's plan as its licence names it, so the Workspace page,
+   * the team limit and GPS follow what was bought in the account service. A
+   * licence on a plan Harbour does not know leaves the workspace's plan alone.
+   * A failure is logged and does not stop the request.
+   */
+  private async followPlan(organisationId: string, licensed: string) {
+    const plan = planOfLicence(licensed);
+    if (!plan || !this.prisma) return;
+    try {
+      await this.prisma.subscription.upsert({
+        where: { organisationId },
+        update: { plan },
+        // A licensed workspace with no plan recorded has paid or been granted one.
+        create: { organisationId, plan, status: 'ACTIVE' },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not follow the licence's plan for ${organisationId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /**
+   * Whether the workspace's licence grants live GPS tracking. Null when licences
+   * are not checked or the licence says nothing about it.
+   */
+  async grantsGps(organisationId: string): Promise<boolean | null> {
+    if (!this.enabled) return null;
+    const gps = (await this.forWorkspace(organisationId))?.limits?.gps;
+    return gps === undefined ? null : gps > 0;
   }
 
   /** A licence by its id, read fresh, or null. Used before the workspace exists. */

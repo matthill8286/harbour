@@ -213,4 +213,68 @@ describe('the licensing service', () => {
       'The account service could not be reached: connection refused',
     );
   });
+
+  describe("following the licence's plan", () => {
+    const withPrisma = () => {
+      const upsert = jest.fn().mockResolvedValue({});
+      const service = new LicensingService(
+        config({
+          ACCOUNT_INTERNAL_URL: 'http://account:5090/',
+          ACCOUNT_TOKEN: 'harbour-token',
+        }),
+        { subscription: { upsert } } as never,
+      );
+      let licence = {
+        ...body('active'),
+        plan: 'desk',
+        limits: { jobsIncluded: 75, gps: 1 },
+      };
+      service.fetcher = () => Promise.resolve(json({ licence }));
+      return {
+        service,
+        upsert,
+        next: (change: Record<string, unknown>) => {
+          licence = { ...licence, ...change };
+        },
+      };
+    };
+
+    it("sets the workspace's plan to the licence's when it reads the licence", async () => {
+      const { service, upsert } = withPrisma();
+      await service.forWorkspace('org1');
+      expect(upsert).toHaveBeenCalledWith({
+        where: { organisationId: 'org1' },
+        update: { plan: 'DESK' },
+        create: { organisationId: 'org1', plan: 'DESK', status: 'ACTIVE' },
+      });
+      // A cached answer does not write again.
+      await service.forWorkspace('org1');
+      expect(upsert).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the plan alone for a plan Harbour does not know', async () => {
+      const { service, upsert, next } = withPrisma();
+      next({ plan: 'firm' });
+      await service.forWorkspace('org1');
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it('says whether the licence grants GPS, and says nothing when it is silent', async () => {
+      const { service, next } = withPrisma();
+      await expect(service.grantsGps('org1')).resolves.toBe(true);
+      const quiet = withPrisma();
+      quiet.next({ limits: {} });
+      await expect(quiet.service.grantsGps('org2')).resolves.toBeNull();
+      const none = withPrisma();
+      none.next({ limits: { gps: 0 } });
+      await expect(none.service.grantsGps('org3')).resolves.toBe(false);
+      void next;
+    });
+
+    it('says nothing about GPS when licences are not checked', async () => {
+      await expect(
+        new LicensingService(config({})).grantsGps('org1'),
+      ).resolves.toBeNull();
+    });
+  });
 });
