@@ -165,6 +165,19 @@ describe('live GPS tracking', () => {
     expect(planIncludesGps(null)).toBe(true);
   });
 
+  it('is allowed on any plan when the licence grants it', async () => {
+    const db = subscription('STARTER');
+    await expect(
+      assertPlanIncludesGps(db as never, 'org', true),
+    ).resolves.toBeUndefined();
+    expect(db.subscription.findUnique).not.toHaveBeenCalled();
+    await expect(
+      assertPlanIncludesGps(subscription('STARTER') as never, 'org', false),
+    ).rejects.toMatchObject({
+      response: { code: 'plan_feature' },
+    });
+  });
+
   it('is refused on a paid Starter plan', async () => {
     await expect(
       assertPlanIncludesGps(subscription('STARTER') as never, 'org'),

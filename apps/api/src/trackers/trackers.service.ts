@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, type Tracker } from '@prisma/client';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@vip/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertPlanIncludesGps } from '../tenancy/plan-policy';
+import { LicensingService } from '../licensing/licensing.service';
 import { lockedTransaction, trackerLock } from '../prisma/locked-transaction';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -82,6 +84,7 @@ export class TrackersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly licensing?: LicensingService,
   ) {}
 
   async list(user: AuthUser) {
@@ -223,6 +226,9 @@ export class TrackersService {
    * tracker, so the old assignments end in the same transaction.
    */
   async assign(user: AuthUser, jobId: string, dto: AssignTrackerDto) {
+    // Asked before the transaction, so no lock is held while the account service answers.
+    const licenceGrantsGps =
+      (await this.licensing?.grantsGps(user.organisationId)) ?? null;
     const { assignment, tracker } = await lockedTransaction(
       this.prisma,
       trackerLock(user.organisationId),
@@ -233,7 +239,7 @@ export class TrackersService {
         if (!job) {
           throw new NotFoundException('Import job not found');
         }
-        await assertPlanIncludesGps(tx, user.organisationId);
+        await assertPlanIncludesGps(tx, user.organisationId, licenceGrantsGps);
         const tracker = await tx.tracker.findFirst({
           where: { id: dto.trackerId, organisationId: user.organisationId },
         });

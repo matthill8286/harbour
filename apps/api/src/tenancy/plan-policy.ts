@@ -36,7 +36,10 @@ export const PLAN_LIMITS: PlanLimitTable = {
 export async function assertPlanIncludesGps(
   db: Prisma.TransactionClient,
   organisationId: string,
+  /** What the workspace's licence says about GPS, or null when it says nothing. A licence can grant it. */
+  licenceGrantsGps: boolean | null = null,
 ): Promise<void> {
+  if (licenceGrantsGps) return;
   const subscription = await db.subscription.findUnique({
     where: { organisationId },
     select: { plan: true, status: true },

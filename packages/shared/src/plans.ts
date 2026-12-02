@@ -71,3 +71,14 @@ export function extraJobs(
   const included = HARBOUR_PLANS[plan].jobsIncluded;
   return included === null ? 0 : Math.max(0, jobsThisMonth - included);
 }
+
+/**
+ * The Harbour plan a licence from the account service names, such as `desk`, or
+ * null for a plan Harbour does not know.
+ */
+export function planOfLicence(plan: string): SubscriptionPlan | null {
+  const key = plan.trim().toUpperCase();
+  return (SUBSCRIPTION_PLANS as readonly string[]).includes(key)
+    ? (key as SubscriptionPlan)
+    : null;
+}
