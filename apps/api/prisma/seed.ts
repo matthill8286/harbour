@@ -16,6 +16,15 @@ import {
   resolveSeedPasswords,
 } from '../src/seed/seed-passwords';
 
+/**
+ * The demo tells one story, written as if today were STORY_DAY: the BMW has left Bulgaria and is
+ * on the road to Greece. Every date in the story moves by the same amount, so the demo looks
+ * current on the day it is seeded or refreshed, and its tracker trail ends shortly before now.
+ */
+const STORY_DAY = Date.parse('2026-08-29T09:00:00Z');
+const STORY_SHIFT = Date.now() - STORY_DAY;
+const storyDate = (iso: string) => new Date(Date.parse(iso) + STORY_SHIFT);
+
 const prisma = new PrismaClient();
 
 async function seedRouteTemplates() {
@@ -120,8 +129,8 @@ async function seedOrganisationPlatform(
       plan: input.plan,
       status: input.status,
       billingCycle: 'MONTHLY',
-      startedAt: new Date('2026-08-01'),
-      renewalAt: new Date('2026-09-01'),
+      startedAt: storyDate('2026-08-01'),
+      renewalAt: storyDate('2026-09-01'),
     },
   });
   for (const flag of ['GPS_TRACKING', 'CUSTOMER_PORTAL'] as const) {
@@ -317,8 +326,8 @@ async function main() {
         originCountry: 'GB',
         destinationCountry: 'CY',
         registrationCountry: 'BG',
-        expectedDeliveryDate: new Date('2026-09-15'),
-        startedAt: new Date('2026-08-20'),
+        expectedDeliveryDate: storyDate('2026-09-15'),
+        startedAt: storyDate('2026-08-20'),
         routeTemplateId: centralRoute.id,
       },
     });
@@ -344,8 +353,8 @@ async function main() {
           origin: 'United Kingdom',
           destination: 'Bulgaria',
           status: 'COMPLETED',
-          startedAt: new Date('2026-08-23T09:32:00Z'),
-          completedAt: new Date('2026-08-24T18:15:00Z'),
+          startedAt: storyDate('2026-08-23T09:32:00Z'),
+          completedAt: storyDate('2026-08-24T18:15:00Z'),
         },
         {
           organisationId: organisation.id,
@@ -354,7 +363,7 @@ async function main() {
           origin: 'Bulgaria',
           destination: 'Greece',
           status: 'IN_PROGRESS',
-          startedAt: new Date('2026-08-29T08:00:00Z'),
+          startedAt: storyDate('2026-08-29T08:00:00Z'),
         },
         {
           organisationId: organisation.id,
@@ -394,7 +403,7 @@ async function main() {
           title: 'Arrange Greece transport',
           status: 'COMPLETED',
           priority: 'HIGH',
-          completedAt: new Date('2026-08-28T17:00:00Z'),
+          completedAt: storyDate('2026-08-28T17:00:00Z'),
         },
         {
           organisationId: organisation.id,
@@ -402,7 +411,7 @@ async function main() {
           title: 'Book Cyprus shipping',
           status: 'IN_PROGRESS',
           priority: 'HIGH',
-          dueDate: new Date('2026-09-02'),
+          dueDate: storyDate('2026-09-02'),
         },
         {
           organisationId: organisation.id,
@@ -410,7 +419,7 @@ async function main() {
           title: 'Upload final photos',
           status: 'TODO',
           priority: 'MEDIUM',
-          dueDate: new Date('2026-09-12'),
+          dueDate: storyDate('2026-09-12'),
         },
       ],
     });
@@ -498,6 +507,7 @@ async function main() {
       },
     });
     await seedJobTimeline(organisation.id, existingJob.id, admin.id);
+    await refreshBmwStory(existingJob.id);
     const assignment = await prisma.trackerAssignment.findFirst({
       where: { importJobId: existingJob.id, removedAt: null },
     });
@@ -531,7 +541,7 @@ async function main() {
         originCountry: 'GB',
         destinationCountry: 'CY',
         registrationCountry: 'NL',
-        expectedDeliveryDate: new Date('2026-10-01'),
+        expectedDeliveryDate: storyDate('2026-10-01'),
         routeTemplateId: centralRoute.id,
         tasks: {
           create: {
@@ -539,7 +549,7 @@ async function main() {
             title: 'Collect vehicle',
             status: 'TODO',
             priority: 'HIGH',
-            dueDate: new Date('2026-08-26'),
+            dueDate: storyDate('2026-08-26'),
           },
         },
       },
@@ -547,7 +557,15 @@ async function main() {
   } else {
     await prisma.importJob.update({
       where: { id: existingMariaJob.id },
-      data: { status: 'READY_FOR_COLLECTION', completedAt: null },
+      data: {
+        status: 'READY_FOR_COLLECTION',
+        completedAt: null,
+        expectedDeliveryDate: storyDate('2026-10-01'),
+      },
+    });
+    await prisma.task.updateMany({
+      where: { importJobId: existingMariaJob.id, title: 'Collect vehicle' },
+      data: { dueDate: storyDate('2026-08-26') },
     });
   }
 
@@ -587,7 +605,10 @@ async function main() {
   const jobCount = await prisma.importJob.count({
     where: { organisationId: organisation.id },
   });
-  const periodStart = new Date(Date.UTC(2026, 7, 1));
+  const today = new Date();
+  const periodStart = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1),
+  );
   await prisma.usageRecord.upsert({
     where: {
       organisationId_metric_periodStart: {
@@ -787,6 +808,43 @@ async function seedPortalFiles(
   });
 }
 
+/** Moves the dates of the BMW job that an earlier seed made, so a refresh brings its story up to today. */
+async function refreshBmwStory(importJobId: string) {
+  await prisma.importJob.update({
+    where: { id: importJobId },
+    data: {
+      expectedDeliveryDate: storyDate('2026-09-15'),
+      startedAt: storyDate('2026-08-20'),
+    },
+  });
+  const journeys: Array<[string, string, Date | null, Date | null]> = [
+    [
+      'United Kingdom',
+      'Bulgaria',
+      storyDate('2026-08-23T09:32:00Z'),
+      storyDate('2026-08-24T18:15:00Z'),
+    ],
+    ['Bulgaria', 'Greece', storyDate('2026-08-29T08:00:00Z'), null],
+  ];
+  for (const [origin, destination, startedAt, completedAt] of journeys) {
+    await prisma.journey.updateMany({
+      where: { importJobId, origin, destination },
+      data: { startedAt, completedAt },
+    });
+  }
+  const tasks: Array<[string, { dueDate?: Date; completedAt?: Date }]> = [
+    [
+      'Arrange Greece transport',
+      { completedAt: storyDate('2026-08-28T17:00:00Z') },
+    ],
+    ['Book Cyprus shipping', { dueDate: storyDate('2026-09-02') }],
+    ['Upload final photos', { dueDate: storyDate('2026-09-12') }],
+  ];
+  for (const [title, data] of tasks) {
+    await prisma.task.updateMany({ where: { importJobId, title }, data });
+  }
+}
+
 async function seedJobTimeline(
   organisationId: string,
   importJobId: string,
@@ -802,7 +860,7 @@ async function seedJobTimeline(
         toStatus: 'NEW',
         changedById,
         note: 'Import job created',
-        createdAt: new Date('2026-08-20T08:00:00Z'),
+        createdAt: storyDate('2026-08-20T08:00:00Z'),
       },
       {
         organisationId,
@@ -811,7 +869,7 @@ async function seedJobTimeline(
         toStatus: 'CONFIRMED',
         changedById,
         note: 'Booking confirmed',
-        createdAt: new Date('2026-08-20T10:15:00Z'),
+        createdAt: storyDate('2026-08-20T10:15:00Z'),
       },
       {
         organisationId,
@@ -820,7 +878,7 @@ async function seedJobTimeline(
         toStatus: 'READY_FOR_COLLECTION',
         changedById,
         note: 'Ready for UK collection',
-        createdAt: new Date('2026-08-22T14:00:00Z'),
+        createdAt: storyDate('2026-08-22T14:00:00Z'),
       },
       {
         organisationId,
@@ -829,7 +887,7 @@ async function seedJobTimeline(
         toStatus: 'COLLECTED',
         changedById,
         note: 'Vehicle collected in UK',
-        createdAt: new Date('2026-08-23T09:32:00Z'),
+        createdAt: storyDate('2026-08-23T09:32:00Z'),
       },
       {
         organisationId,
@@ -838,7 +896,7 @@ async function seedJobTimeline(
         toStatus: 'IN_TRANSIT_UK',
         changedById,
         note: 'En route to the Channel',
-        createdAt: new Date('2026-08-23T12:10:00Z'),
+        createdAt: storyDate('2026-08-23T12:10:00Z'),
       },
       {
         organisationId,
@@ -847,7 +905,7 @@ async function seedJobTimeline(
         toStatus: 'ARRIVED_REGISTRATION_COUNTRY',
         changedById,
         note: 'Arrived in Bulgaria',
-        createdAt: new Date('2026-08-24T18:15:00Z'),
+        createdAt: storyDate('2026-08-24T18:15:00Z'),
       },
       {
         organisationId,
@@ -856,7 +914,7 @@ async function seedJobTimeline(
         toStatus: 'REGISTRATION_IN_PROGRESS',
         changedById,
         note: 'Registration process started',
-        createdAt: new Date('2026-08-26T11:20:00Z'),
+        createdAt: storyDate('2026-08-26T11:20:00Z'),
       },
       {
         organisationId,
@@ -865,7 +923,7 @@ async function seedJobTimeline(
         toStatus: 'REGISTERED',
         changedById,
         note: 'Registration completed',
-        createdAt: new Date('2026-08-28T16:40:00Z'),
+        createdAt: storyDate('2026-08-28T16:40:00Z'),
       },
       {
         organisationId,
@@ -874,7 +932,7 @@ async function seedJobTimeline(
         toStatus: 'IN_TRANSIT_TO_GREECE',
         changedById,
         note: 'Departed for Greece',
-        createdAt: new Date('2026-08-29T08:00:00Z'),
+        createdAt: storyDate('2026-08-29T08:00:00Z'),
       },
     ],
   });
@@ -889,10 +947,10 @@ async function seedJourneyTrail(
   await prisma.locationEvent.deleteMany({ where: { importJobId } });
   const route = densifyRoute(ROUTE_UK_BG_GR_CENTRAL, 4);
   const travelled = route.slice(0, 41);
-  const started = new Date('2026-08-23T09:32:00Z').getTime();
-  const lastRecordedAt = new Date(
-    started + (travelled.length - 1) * 3.5 * 60 * 60 * 1000,
-  );
+  // The trail's last report is twenty minutes before the seed runs, so the tracker shows as live.
+  const lastRecordedAt = new Date(Date.now() - 20 * 60 * 1000);
+  const started =
+    lastRecordedAt.getTime() - (travelled.length - 1) * 3.5 * 60 * 60 * 1000;
   await prisma.locationEvent.createMany({
     data: travelled.map((point, index) => {
       const previous = travelled[Math.max(0, index - 1)];
