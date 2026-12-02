@@ -9,6 +9,7 @@ import {
   bearingDegrees,
   journeyStatusesForJob,
   parseRouteWaypoints,
+  TERMINAL_STATUSES,
   type JobStatus,
   type LocationPoint,
   trackerSignal,
@@ -17,7 +18,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { lockedTransaction, trackerLock } from '../prisma/locked-transaction';
 import { GpsProviderService } from '../integrations/gps-provider.service';
-import { isSimulatedGpsProvider } from '../integrations/gps-providers';
+import {
+  DEMO_GPS_PROVIDER,
+  isSimulatedGpsProvider,
+} from '../integrations/gps-providers';
 import { DEMO_WORKSPACE_SLUGS } from '../integrations/sample-data';
 import { MapsService } from '../integrations/maps.service';
 import { plannedRouteForJob } from '../routes/planned-route';
@@ -340,6 +344,89 @@ export class TrackingService {
         return this.serializePoint(event);
       },
     );
+  }
+
+  /**
+   * Has each demo tracker report once, so a demo's public tracking link stays live. The car takes
+   * one step along the corridor towards the place its job's stage names, and once it is there it
+   * reports from where it is parked. Only trackers whose provider is 'demo' are touched, and only
+   * while their job is open. `organisationId` limits it to one workspace. Returns how many
+   * trackers reported.
+   */
+  async reportDemoTrackers(now = new Date(), organisationId?: string) {
+    const assignments = await this.prisma.trackerAssignment.findMany({
+      where: {
+        removedAt: null,
+        ...(organisationId ? { organisationId } : {}),
+        tracker: { provider: DEMO_GPS_PROVIDER },
+        importJob: { status: { notIn: [...TERMINAL_STATUSES] } },
+      },
+      select: {
+        organisationId: true,
+        trackerId: true,
+        vehicleId: true,
+        importJobId: true,
+        importJob: { select: { status: true } },
+      },
+    });
+    let reported = 0;
+    for (const assignment of assignments) {
+      const { importJobId, importJob } = assignment;
+      if (!importJobId || !importJob) continue;
+      const done = await lockedTransaction(
+        this.prisma,
+        trackerLock(assignment.organisationId),
+        async (tx) => {
+          const last = await this.latestPing(tx, { importJobId });
+          const lastPoint = last ? this.coordinates(last) : null;
+          const moving =
+            this.gps.pointsTowardAnchor(
+              importJob.status as JobStatus,
+              lastPoint,
+            ).length > 0;
+          if (!moving && !last) return false;
+          const step = moving ? this.gps.nextPoint(lastPoint) : null;
+          const after = await this.latestTime(tx, assignment.trackerId, last);
+          // Now, unless an earlier report is already at or after now.
+          const recordedAt =
+            after && after.getTime() >= now.getTime()
+              ? new Date(after.getTime() + 1000)
+              : now;
+          await tx.locationEvent.create({
+            data: {
+              organisationId: assignment.organisationId,
+              trackerId: assignment.trackerId,
+              vehicleId: assignment.vehicleId,
+              importJobId,
+              ...(step
+                ? {
+                    latitude: step.latitude,
+                    longitude: step.longitude,
+                    accuracy: step.accuracy,
+                    speed: step.speed,
+                    heading: step.heading,
+                  }
+                : {
+                    latitude: last!.latitude,
+                    longitude: last!.longitude,
+                    accuracy: last!.accuracy,
+                    speed: 0,
+                    heading: last!.heading,
+                  }),
+              recordedAt,
+            },
+          });
+          // The battery stays as it is, so the demo never raises a low battery alert.
+          await tx.tracker.update({
+            where: { id: assignment.trackerId },
+            data: { lastSeenAt: recordedAt, status: 'ASSIGNED' },
+          });
+          return true;
+        },
+      );
+      if (done) reported += 1;
+    }
+    return reported;
   }
 
   mapConfig() {
