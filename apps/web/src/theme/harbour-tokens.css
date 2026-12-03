@@ -178,6 +178,11 @@
   --impakt-type-mono-m-tracking: 0em;
   --impakt-type-mono-m-weight: 400;
   --impakt-type-mono-m-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --impakt-type-mono-footnote-size: 0.75rem;
+  --impakt-type-mono-footnote-line-height: 1.5;
+  --impakt-type-mono-footnote-tracking: 0em;
+  --impakt-type-mono-footnote-weight: 400;
+  --impakt-type-mono-footnote-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --impakt-type-tool-label-size: 0.875rem;
   --impakt-type-tool-label-line-height: 1.4;
   --impakt-type-tool-label-tracking: 0em;
@@ -328,6 +333,7 @@
   --impakt-field-edge: 0%;
   --impakt-field-focus-edge: 0%;
   --impakt-field-focus-halo: 6px;
+  --impakt-field-hover-edge: 0px;
   --impakt-field-label-font: Urbanist, "Avenir Next", "Helvetica Neue", Arial, sans-serif;
   --impakt-field-label-weight: 600;
   --impakt-field-label-space: 4px;
@@ -374,6 +380,9 @@
   --impakt-filter-chip-height: 36px;
   --impakt-filter-chip-weight: 500;
   --impakt-filter-chip-edge: 10%;
+  --impakt-filter-chip-pressed-hover: 0%;
+  --impakt-filter-chip-hover-ink: 0%;
+  --impakt-nav-current-hover-ink: 0%;
   --impakt-chip-outlined-tracking: 0.04em;
   --impakt-chip-outlined-edge: 0%;
   --impakt-dialog-edge-width: 0px;

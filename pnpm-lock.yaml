@@ -168,11 +168,11 @@ importers:
   apps/web:
     dependencies:
       '@atomic-ui/ui':
-        specifier: ^0.15.0
-        version: 0.15.0
+        specifier: ^0.15.3
+        version: 0.15.3
       '@atomic-ui/ui-react':
-        specifier: ^0.15.0
-        version: 0.15.0(@types/react@19.2.18)(react@19.2.8)
+        specifier: ^0.15.3
+        version: 0.15.3(@types/react@19.2.18)(react@19.2.8)
       '@tanstack/react-query':
         specifier: ^5.85.5
         version: 5.102.1(react@19.2.8)
@@ -208,8 +208,8 @@ importers:
         version: 5.0.15(@types/react@19.2.18)(react@19.2.8)
     devDependencies:
       '@atomic-ui/design-tokens':
-        specifier: ^0.15.0
-        version: 0.15.0
+        specifier: ^0.15.3
+        version: 0.15.3
       '@tailwindcss/vite':
         specifier: ^4.1.12
         version: 4.3.3(vite@8.2.2(@types/node@24.13.3)(jiti@2.7.0)(terser@5.50.0))
@@ -295,20 +295,20 @@ packages:
       zod:
         optional: true
 
-  '@atomic-ui/design-tokens@0.15.0':
-    resolution: {integrity: sha512-hRxcwDoTAAPUyaK1zirz+txXb6DjFE9roMrvYsGYt9aBZRFsYw7t8LPomySmUn5z51+D5Mo2Ijnb8hwfiHrCMA==}
+  '@atomic-ui/design-tokens@0.15.3':
+    resolution: {integrity: sha512-APYVPevTSs1mSdtSCNBfUfopiUEixgdNoaYQHqQfW94VrfYh2kiQK3JGYKAjZsm/wLzbC8BsAem6la2/r8rOkQ==}
 
-  '@atomic-ui/ui-react@0.15.0':
-    resolution: {integrity: sha512-Z47ry4i9qd32CjoIbb0Y05FTUwhOnarft5+3yJJckgfbgKEw5S2D3UsLDOHUXgBFsJ3lysWIpiFCPwlCWkqDYA==}
+  '@atomic-ui/ui-react@0.15.3':
+    resolution: {integrity: sha512-Zgmq0SxmdNdAcIiFp9swjusvMfFcPuwZm80EVOXqM8piAHIzbFVaC1Pnmp8Ad05baetP9xHFvTNtKqInnm4hnw==}
     peerDependencies:
-      '@atomic-ui/blocks': ^0.15.0
+      '@atomic-ui/blocks': ^0.15.3
       react: ^18.3.0 || ^19.0.0
     peerDependenciesMeta:
       '@atomic-ui/blocks':
         optional: true
 
-  '@atomic-ui/ui@0.15.0':
-    resolution: {integrity: sha512-LvYm/+Z3Y5EOkmS+smLvVtSlsyURyYfgvja2WGHgN1mUkv6fPQvewQgl/o8aphmtBWY8OP/xuaiJioQtkoGchQ==}
+  '@atomic-ui/ui@0.15.3':
+    resolution: {integrity: sha512-bzDcJxtaYGlmJRf8aeKZ3Hn6qlmhDU/UJQqmHsP+ZbyXmnJpWWgwi67o44mO2r6onM0AKpxKCK0YVVy2qsa5/g==}
     hasBin: true
 
   '@babel/code-frame@7.29.7':
@@ -4567,21 +4567,21 @@ snapshots:
     optionalDependencies:
       zod: 3.25.76
 
-  '@atomic-ui/design-tokens@0.15.0':
+  '@atomic-ui/design-tokens@0.15.3':
     dependencies:
       zod: 3.25.76
 
-  '@atomic-ui/ui-react@0.15.0(@types/react@19.2.18)(react@19.2.8)':
+  '@atomic-ui/ui-react@0.15.3(@types/react@19.2.18)(react@19.2.8)':
     dependencies:
-      '@atomic-ui/ui': 0.15.0
+      '@atomic-ui/ui': 0.15.3
       '@lit/react': 1.0.8(@types/react@19.2.18)
       react: 19.2.8
     transitivePeerDependencies:
       - '@types/react'
 
-  '@atomic-ui/ui@0.15.0':
+  '@atomic-ui/ui@0.15.3':
     dependencies:
-      '@atomic-ui/design-tokens': 0.15.0
+      '@atomic-ui/design-tokens': 0.15.3
       lit: 3.3.3
 
   '@babel/code-frame@7.29.7':
