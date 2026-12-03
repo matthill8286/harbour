@@ -15,6 +15,7 @@ import {
   setUpRefusal,
   type Licence,
   type LicenceLimit,
+  type UsageDue,
 } from './licence';
 
 /** How long an answer is used before asking again. */
@@ -226,6 +227,36 @@ export class LicensingService {
     return licenceLimit(await this.forWorkspace(organisationId), limit);
   }
 
+  /**
+   * The finished months the account service still needs counted for billing.
+   * None when licences are not checked, or the account service is too old to ask.
+   */
+  async usageDue(): Promise<UsageDue[]> {
+    if (!this.enabled) return [];
+    const answer = await this.call('/internal/licence-usage');
+    if (answer.status === 404) return [];
+    if (answer.status !== 200) {
+      throw new Error(`Account service answered ${answer.status}`);
+    }
+    return answer.due;
+  }
+
+  /** Answers one of them. The account service keeps the first answer, so a repeat bills nothing more. */
+  async recordUsage(due: UsageDue, quantity: number): Promise<void> {
+    const { tenant, extra, month } = due;
+    const answer = await this.call('/internal/licence-usage', {
+      tenant,
+      extra,
+      month,
+      quantity,
+    });
+    // The subscription may have ended since the month was asked for.
+    if (answer.status === 409 && answer.code === 'not_billed') return;
+    if (answer.status !== 200) {
+      throw new Error(`Account service answered ${answer.status}`);
+    }
+  }
+
   private async call(path: string, body?: unknown) {
     const response = await this.fetcher(`${this.base}${path}`, {
       method: body ? 'POST' : 'GET',
@@ -239,10 +270,12 @@ export class LicensingService {
     const json = (await response.json().catch(() => ({}))) as {
       licence?: Licence;
       code?: string;
+      due?: UsageDue[];
     };
     return {
       status: response.status,
       licence: json.licence ?? null,
+      due: json.due ?? [],
       code: typeof json.code === 'string' ? json.code : null,
     };
   }
