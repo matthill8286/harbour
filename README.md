@@ -168,6 +168,14 @@ is for local development only.
   invited, and an empty value means no limit. Its `importJobsPerMonth` limit caps
   new import jobs in a month. Where a plan in `plan-policy.ts` also sets a limit,
   the lower one applies.
+- **Extra jobs and trackers.** Once an hour the API asks the account service
+  which finished UTC months it still has to bill, counts them and answers
+  (`usage-report.service.ts`). Only workspaces that pay through Stripe are asked
+  about. Jobs are the month's figure on the Workspace page, and a tracker counts
+  once for a month in which it was fitted to a vehicle. The account service
+  works out the charge and keeps the first answer for each month, so a retry or a
+  second API copy bills nothing more, and a missed month is asked for again. Its
+  README has the billing rules.
 - **If the account service is down.** The API uses each workspace's last answer
   for up to a day. A workspace it has no answer for is refused until the account
   service is back.

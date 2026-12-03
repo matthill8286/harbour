@@ -83,3 +83,13 @@ export function licenceLimit(
     ? licence.seats
     : (licence.limits.importJobsPerMonth ?? null);
 }
+
+/** Something to count for one workspace in one finished UTC month, from `from` until `to`. */
+export type UsageDue = {
+  tenant: string;
+  /** `extra-job` or `tracker`. The account service may add others, which Harbour leaves alone. */
+  extra: string;
+  month: string;
+  from: string;
+  to: string;
+};

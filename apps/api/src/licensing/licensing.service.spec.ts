@@ -277,4 +277,38 @@ describe('the licensing service', () => {
       ).resolves.toBeNull();
     });
   });
+
+  it('asks which months to count, and answers without its licence cache', async () => {
+    const s = setup();
+    const due = {
+      tenant: ORG,
+      extra: 'tracker',
+      month: '2026-12',
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2027-01-01T00:00:00.000Z',
+    };
+    s.answer(() => json({ due: [due] }));
+    expect(await s.service.usageDue()).toEqual([due]);
+    s.answer(() => json({ billed: 2, repeated: false }));
+    await s.service.recordUsage(due, 2);
+    expect(s.calls[1].url).toBe('http://account:5090/internal/licence-usage');
+    expect(JSON.parse(s.calls[1].init.body as string)).toEqual({
+      tenant: ORG,
+      extra: 'tracker',
+      month: '2026-12',
+      quantity: 2,
+    });
+    s.answer(() => json({ error: 'No', code: 'not_billed' }, 409));
+    await expect(s.service.recordUsage(due, 2)).resolves.toBeUndefined();
+    s.answer(() => json({}, 503));
+    await expect(s.service.recordUsage(due, 2)).rejects.toThrow('503');
+    await expect(s.service.usageDue()).rejects.toThrow('503');
+  });
+
+  it('has nothing to count when licences are not checked or the account service is older', async () => {
+    expect(await new LicensingService(config({})).usageDue()).toEqual([]);
+    const s = setup();
+    s.answer(() => json({ error: 'Not found.' }, 404));
+    expect(await s.service.usageDue()).toEqual([]);
+  });
 });
