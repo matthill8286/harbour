@@ -40,7 +40,7 @@ RUN pnpm --filter @vip/api deploy --prod --legacy /deploy \
  && (cd /out && /app/apps/api/node_modules/.bin/prisma generate --schema prisma/schema.prisma) \
  && node docker/split-modules.cjs /out /cli
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime-base
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-base
 RUN apk add --no-cache ca-certificates libstdc++ openssl \
  && addgroup -g 1000 node \
  && adduser -u 1000 -G node -D node \
